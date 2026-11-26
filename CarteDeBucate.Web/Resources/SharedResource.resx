@@ -18,6 +18,7 @@
   <data name="Auth_HidePassword" xml:space="preserve"><value>Ascunde parola</value></data>
   <data name="Auth_Submitting" xml:space="preserve"><value>Se trimite…</value></data>
   <data name="Auth_InvalidCredentials" xml:space="preserve"><value>Numele de utilizator sau parola sunt incorecte.</value></data>
+  <data name="Auth_SessionInvalidationFailed" xml:space="preserve"><value>Nu am putut deconecta toate sesiunile. Încearcă din nou.</value></data>
   <data name="Login_Description" xml:space="preserve"><value>Autentifică-te pentru a continua către colecția ta de rețete.</value></data>
   <data name="Login_Prompt" xml:space="preserve"><value>Nu ai încă un cont?</value></data>
   <data name="Register_Description" xml:space="preserve"><value>Creează-ți contul și începe să-ți organizezi rețetele într-un singur loc.</value></data>
@@ -71,6 +72,12 @@
   <data name="Settings_Language_Description" xml:space="preserve"><value>Alege limba folosită în aplicație și în mesajele de e-mail ale contului.</value></data>
   <data name="Settings_Language_Label" xml:space="preserve"><value>Limba preferată</value></data>
   <data name="Settings_Save" xml:space="preserve"><value>Salvează preferința</value></data>
+  <data name="Settings_Security" xml:space="preserve"><value>Securitate</value></data>
+  <data name="Settings_GlobalSignOut_Title" xml:space="preserve"><value>Deconectează-te de pe toate dispozitivele</value></data>
+  <data name="Settings_GlobalSignOut_Description" xml:space="preserve"><value>Te deconectează din toate browserele, dispozitivele și extensiile de browser, inclusiv din sesiunea curentă.</value></data>
+  <data name="Settings_GlobalSignOut_Submit" xml:space="preserve"><value>Deconectează-te de pe toate dispozitivele</value></data>
+  <data name="Settings_GlobalSignOut_Confirmation" xml:space="preserve"><value>Ești sigur că vrei să te deconectezi de pe toate dispozitivele? Va trebui să te autentifici din nou pe fiecare dispozitiv, inclusiv pe acesta.</value></data>
+  <data name="Settings_GlobalSignOut_Submitting" xml:space="preserve"><value>Se deconectează…</value></data>
   <data name="Settings_EmailChange_Title" xml:space="preserve"><value>Schimbă adresa de e-mail</value></data>
   <data name="Settings_EmailChange_Description" xml:space="preserve"><value>Adresa actuală este {0}. Confirmă noua adresă prin e-mail.</value></data>
   <data name="Settings_EmailChange_NewEmail" xml:space="preserve"><value>Adresă nouă de e-mail</value></data>

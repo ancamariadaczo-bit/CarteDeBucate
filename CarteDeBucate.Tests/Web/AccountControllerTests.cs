@@ -5,6 +5,7 @@ using CarteDeBucate.Web.Models;
 using CarteDeBucate.Web.Resources;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
@@ -55,6 +56,22 @@ public class AccountControllerTests
             [typeof(string)])!;
 
         Assert.Empty(action.GetCustomAttributes<EnableRateLimitingAttribute>());
+    }
+
+    [Fact]
+    public void SignOutFromAllDevices_ShouldRequireAuthorizedAntiForgeryProtectedPostWithoutParameters()
+    {
+        MethodInfo action = typeof(AccountController).GetMethod(
+            nameof(AccountController.SignOutFromAllDevices),
+            Type.EmptyTypes)!;
+
+        Assert.IsType<AuthorizeAttribute>(
+            Assert.Single(action.GetCustomAttributes<AuthorizeAttribute>()));
+        Assert.IsType<HttpPostAttribute>(
+            Assert.Single(action.GetCustomAttributes<HttpPostAttribute>()));
+        Assert.IsType<ValidateAntiForgeryTokenAttribute>(
+            Assert.Single(action.GetCustomAttributes<ValidateAntiForgeryTokenAttribute>()));
+        Assert.Empty(action.GetParameters());
     }
 
     [Fact]
@@ -517,6 +534,112 @@ public class AccountControllerTests
             httpAuthenticationService.SignOutScheme);
     }
 
+    [Fact]
+    public async Task SignOutFromAllDevices_WhenInvalidationSucceeds_ShouldInvalidateThenSignOutAndRedirectToLogin()
+    {
+        List<string> callOrder = [];
+        OrderedAuthenticationService authenticationService = new(callOrder);
+        FakeGlobalSessionInvalidationService invalidationService = new(callOrder);
+        TestHttpAuthenticationService httpAuthenticationService = new(callOrder);
+        AccountController controller = CreateController(
+            authenticationService,
+            httpAuthenticationService: httpAuthenticationService,
+            user: CreateAuthenticatedUser(),
+            invalidationService: invalidationService);
+
+        IActionResult result = await controller.SignOutFromAllDevices();
+
+        RedirectToActionResult redirectResult =
+            Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(AccountController.Login), redirectResult.ActionName);
+        Assert.Equal([12], invalidationService.UserIds);
+        Assert.Equal(
+            ["invalidation", "logout", "cookie-sign-out"],
+            callOrder);
+        Assert.Equal(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            httpAuthenticationService.SignOutScheme);
+    }
+
+    [Fact]
+    public async Task SignOutFromAllDevices_WithInvalidOrDuplicatedUserIdentifier_ShouldForbidWithoutSigningOut()
+    {
+        ClaimsPrincipal[] users =
+        [
+            new ClaimsPrincipal(),
+            CreateAuthenticatedUserWithIdentifiers("invalid"),
+            CreateAuthenticatedUserWithIdentifiers("0"),
+            CreateAuthenticatedUserWithIdentifiers("-12"),
+            CreateAuthenticatedUserWithIdentifiers("12", "12")
+        ];
+
+        foreach (ClaimsPrincipal user in users)
+        {
+            FakeAuthenticationService authenticationService = new();
+            FakeGlobalSessionInvalidationService invalidationService = new();
+            TestHttpAuthenticationService httpAuthenticationService = new();
+            AccountController controller = CreateController(
+                authenticationService,
+                httpAuthenticationService: httpAuthenticationService,
+                user: user,
+                invalidationService: invalidationService);
+
+            IActionResult result = await controller.SignOutFromAllDevices();
+
+            Assert.IsType<ForbidResult>(result);
+            Assert.Empty(invalidationService.UserIds);
+            Assert.False(authenticationService.LogoutWasCalled);
+            Assert.False(httpAuthenticationService.SignOutWasCalled);
+        }
+    }
+
+    [Fact]
+    public async Task SignOutFromAllDevices_WhenInvalidationReportsFailure_ShouldKeepCurrentSessionAndReturnToSettings()
+    {
+        FakeAuthenticationService authenticationService = new();
+        FakeGlobalSessionInvalidationService invalidationService = new() { Result = false };
+        TestHttpAuthenticationService httpAuthenticationService = new();
+        AccountController controller = CreateController(
+            authenticationService,
+            httpAuthenticationService: httpAuthenticationService,
+            user: CreateAuthenticatedUser(),
+            invalidationService: invalidationService);
+
+        IActionResult result = await controller.SignOutFromAllDevices();
+
+        RedirectToActionResult redirectResult =
+            Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(SettingsController.Index), redirectResult.ActionName);
+        Assert.Equal("Settings", redirectResult.ControllerName);
+        Assert.Equal(SharedMessages.AuthSessionInvalidationFailed, controller.TempData["ErrorMessage"]);
+        Assert.Equal([12], invalidationService.UserIds);
+        Assert.False(authenticationService.LogoutWasCalled);
+        Assert.False(httpAuthenticationService.SignOutWasCalled);
+    }
+
+    [Fact]
+    public async Task SignOutFromAllDevices_WhenInvalidationThrows_ShouldNotSignOutLocally()
+    {
+        FakeAuthenticationService authenticationService = new();
+        FakeGlobalSessionInvalidationService invalidationService = new()
+        {
+            ExceptionToThrow = new InvalidOperationException("Database unavailable.")
+        };
+        TestHttpAuthenticationService httpAuthenticationService = new();
+        AccountController controller = CreateController(
+            authenticationService,
+            httpAuthenticationService: httpAuthenticationService,
+            user: CreateAuthenticatedUser(),
+            invalidationService: invalidationService);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => controller.SignOutFromAllDevices());
+
+        Assert.Equal([12], invalidationService.UserIds);
+        Assert.False(authenticationService.LogoutWasCalled);
+        Assert.False(httpAuthenticationService.SignOutWasCalled);
+    }
+
     private static LoginViewModel CreateLoginModel()
     {
         return new LoginViewModel
@@ -553,21 +676,28 @@ public class AccountControllerTests
 
     private static ClaimsPrincipal CreateAuthenticatedUser()
     {
+        return CreateAuthenticatedUserWithIdentifiers("12");
+    }
+
+    private static ClaimsPrincipal CreateAuthenticatedUserWithIdentifiers(
+        params string[] userIdentifiers)
+    {
         ClaimsIdentity identity = new ClaimsIdentity(
-            [
-                new Claim(ClaimTypes.NameIdentifier, "12"),
-                new Claim(ClaimTypes.Name, "anca")
-            ],
+            userIdentifiers
+                .Select(userIdentifier =>
+                    new Claim(ClaimTypes.NameIdentifier, userIdentifier))
+                .Append(new Claim(ClaimTypes.Name, "anca")),
             CookieAuthenticationDefaults.AuthenticationScheme);
 
         return new ClaimsPrincipal(identity);
     }
 
     private static AccountController CreateController(
-        FakeAuthenticationService authenticationService,
+        IAuthenticationService authenticationService,
         FakeAccountRegistrationService? registrationService = null,
         TestHttpAuthenticationService? httpAuthenticationService = null,
-        ClaimsPrincipal? user = null)
+        ClaimsPrincipal? user = null,
+        IGlobalSessionInvalidationService? invalidationService = null)
     {
         ServiceCollection services = new ServiceCollection();
         httpAuthenticationService ??= new TestHttpAuthenticationService();
@@ -582,6 +712,7 @@ public class AccountControllerTests
         AccountController controller = new AccountController(
             authenticationService,
             registrationService ?? new FakeAccountRegistrationService(),
+            invalidationService ?? new FakeGlobalSessionInvalidationService(),
             NullLogger<AccountController>.Instance)
         {
             ControllerContext = new ControllerContext
@@ -646,6 +777,13 @@ public class AccountControllerTests
     private sealed class TestHttpAuthenticationService
         : Microsoft.AspNetCore.Authentication.IAuthenticationService
     {
+        private readonly List<string>? _callOrder;
+
+        public TestHttpAuthenticationService(List<string>? callOrder = null)
+        {
+            _callOrder = callOrder;
+        }
+
         public bool SignInWasCalled { get; private set; }
 
         public bool SignOutWasCalled { get; private set; }
@@ -699,8 +837,65 @@ public class AccountControllerTests
         {
             SignOutWasCalled = true;
             SignOutScheme = scheme;
+            _callOrder?.Add("cookie-sign-out");
 
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class OrderedAuthenticationService : IAuthenticationService
+    {
+        private readonly List<string> _callOrder;
+
+        public OrderedAuthenticationService(List<string> callOrder)
+        {
+            _callOrder = callOrder;
+        }
+
+        public bool IsLoggedIn => false;
+
+        public AuthenticationResult Login(string email, string password)
+        {
+            return new AuthenticationResult
+            {
+                IsSuccess = false,
+                Message = "Not used by this test."
+            };
+        }
+
+        public void Logout()
+        {
+            _callOrder.Add("logout");
+        }
+    }
+
+    private sealed class FakeGlobalSessionInvalidationService
+        : IGlobalSessionInvalidationService
+    {
+        private readonly List<string>? _callOrder;
+
+        public FakeGlobalSessionInvalidationService(List<string>? callOrder = null)
+        {
+            _callOrder = callOrder;
+        }
+
+        public bool Result { get; set; } = true;
+
+        public Exception? ExceptionToThrow { get; set; }
+
+        public List<int> UserIds { get; } = [];
+
+        public bool InvalidateAllSessions(int userId)
+        {
+            _callOrder?.Add("invalidation");
+            UserIds.Add(userId);
+
+            if (ExceptionToThrow != null)
+            {
+                throw ExceptionToThrow;
+            }
+
+            return Result;
         }
     }
 }

@@ -28,6 +28,26 @@
     </div>
 </section>
 
+<section class="settings-section" aria-labelledby="security-heading">
+    <h2 id="security-heading" class="h4">@L["Settings_Security"]</h2>
+    <div class="settings-action">
+        <div>
+            <h3 class="h5">@L["Settings_GlobalSignOut_Title"]</h3>
+            <p class="text-muted mb-0">@L["Settings_GlobalSignOut_Description"]</p>
+        </div>
+        <form asp-controller="Account"
+              asp-action="SignOutFromAllDevices"
+              method="post"
+              data-global-sign-out-form="true"
+              data-confirmation-message="@L["Settings_GlobalSignOut_Confirmation"]"
+              data-submitting-label="@L["Settings_GlobalSignOut_Submitting"]">
+            <button type="submit" class="btn btn-danger" data-global-sign-out-submit="true">
+                <span data-global-sign-out-submit-label="true" aria-live="polite">@L["Settings_GlobalSignOut_Submit"]</span>
+            </button>
+        </form>
+    </div>
+</section>
+
 <section class="settings-section" aria-labelledby="backup-heading">
     <h2 id="backup-heading" class="h4">Date și backup</h2>
     <p class="text-muted">Păstrează o copie a rețetelor sau adaugă rețete dintr-un fișier JSON.</p>
