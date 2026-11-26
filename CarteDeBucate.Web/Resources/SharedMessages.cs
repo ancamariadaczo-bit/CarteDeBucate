@@ -8,6 +8,9 @@ namespace CarteDeBucate.Web.Resources
 
         public static string AuthInvalidCredentials => Get("Auth_InvalidCredentials");
 
+        public static string AuthSessionInvalidationFailed =>
+            Get("Auth_SessionInvalidationFailed");
+
         private static string Get(string name) => ResourceManager.GetString(name) ?? name;
     }
 }

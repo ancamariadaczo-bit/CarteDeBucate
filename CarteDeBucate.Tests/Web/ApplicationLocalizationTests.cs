@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Localization;
@@ -12,7 +13,9 @@ public class ApplicationLocalizationTests
         RequestLocalizationOptions options = ApplicationLocalization.CreateOptions();
 
         Assert.Equal("en-US", options.DefaultRequestCulture.Culture.Name);
-        Assert.Equal(["en-US", "ro-RO"], options.SupportedCultures.Select(c => c.Name));
+        IList<CultureInfo>? supportedCultures = options.SupportedCultures;
+        Assert.NotNull(supportedCultures);
+        Assert.Equal(["en-US", "ro-RO"], supportedCultures.Select(c => c.Name));
         Assert.IsType<PreferredCultureRequestCultureProvider>(
             options.RequestCultureProviders[0]);
         Assert.IsType<CookieRequestCultureProvider>(

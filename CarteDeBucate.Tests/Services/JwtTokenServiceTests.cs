@@ -57,8 +57,8 @@ public class JwtTokenServiceTests
             claim => claim.Type == ClaimTypes.Email &&
                 claim.Value == "anca@example.com");
         Claim securityVersionClaim = Assert.Single(
-            jwtToken.Claims.Where(
-                claim => claim.Type == AuthenticationClaimTypes.SecurityVersion));
+            jwtToken.Claims,
+            claim => claim.Type == AuthenticationClaimTypes.SecurityVersion);
         Assert.Equal("7", securityVersionClaim.Value);
     }
 
