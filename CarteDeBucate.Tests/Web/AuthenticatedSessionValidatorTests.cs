@@ -148,6 +148,9 @@ public class AuthenticatedSessionValidatorTests
         public bool IncrementSecurityVersion(int userId) =>
             throw new NotSupportedException();
 
+        public bool UpdatePassword(UserPasswordUpdate update) =>
+            throw new NotSupportedException();
+
         public bool UpdatePreferredCulture(int userId, string preferredCulture) =>
             throw new NotSupportedException();
     }

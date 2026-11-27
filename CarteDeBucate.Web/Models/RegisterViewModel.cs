@@ -19,7 +19,7 @@ public class RegisterViewModel
     [Required(
         ErrorMessageResourceType = typeof(Resources.ValidationMessages),
         ErrorMessageResourceName = nameof(Resources.ValidationMessages.PasswordRequired))]
-    [MinLength(AccountRegistrationService.MinimumPasswordLength,
+    [MinLength(PasswordPolicy.MinimumLength,
         ErrorMessageResourceType = typeof(Resources.ValidationMessages),
         ErrorMessageResourceName = nameof(Resources.ValidationMessages.RegistrationPasswordLength))]
     [DataType(DataType.Password)]

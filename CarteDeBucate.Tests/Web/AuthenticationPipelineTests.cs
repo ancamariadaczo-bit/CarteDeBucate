@@ -428,6 +428,287 @@ public class AuthenticationPipelineTests
     }
 
     [Fact]
+    public async Task ChangePassword_WithSettingsAntiForgeryToken_ShouldPersistCredentialsAndNotifyOnlyTheAuthenticatedUser()
+    {
+        const string newPassword = "pipeline-replacement-password";
+        using AuthenticationApiWebApplicationFactory factory = new();
+        User userABefore = GetUser(factory, AuthenticationApiWebApplicationFactory.UserAId);
+        User userBBefore = GetUser(factory, AuthenticationApiWebApplicationFactory.UserBId);
+        string userACookie = factory.CreateCookie(
+            AuthenticationApiWebApplicationFactory.UserAId,
+            AuthenticationApiWebApplicationFactory.UserAEmail,
+            securityVersion: 1);
+        InMemoryEmailSender emailSender = Assert.IsType<InMemoryEmailSender>(
+            factory.Services.GetRequiredService<IEmailSender>());
+        using HttpClient client = CreateClient(factory);
+        AntiForgeryForm antiForgeryForm = await GetPasswordChangeFormAsync(client, userACookie);
+        using HttpRequestMessage request = CreateRequestWithCookie(
+            HttpMethod.Post,
+            "/Settings/ChangePassword",
+            $"{userACookie}; {antiForgeryForm.Cookie}");
+        request.Content = CreatePasswordChangeContent(
+            antiForgeryForm,
+            AuthenticationApiWebApplicationFactory.UserAPassword,
+            newPassword);
+
+        HttpResponseMessage response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal("/Settings", response.Headers.Location?.OriginalString);
+        User userAAfter = GetUser(factory, AuthenticationApiWebApplicationFactory.UserAId);
+        User userBAfter = GetUser(factory, AuthenticationApiWebApplicationFactory.UserBId);
+        PasswordHasher hasher = new();
+        Assert.NotEqual(userABefore.PasswordHash, userAAfter.PasswordHash);
+        Assert.NotEqual(userABefore.PasswordSalt, userAAfter.PasswordSalt);
+        Assert.False(hasher.VerifyPassword(
+            AuthenticationApiWebApplicationFactory.UserAPassword,
+            userAAfter.PasswordHash,
+            userAAfter.PasswordSalt));
+        Assert.True(hasher.VerifyPassword(
+            newPassword,
+            userAAfter.PasswordHash,
+            userAAfter.PasswordSalt));
+        Assert.Equal(userBBefore.PasswordHash, userBAfter.PasswordHash);
+        Assert.Equal(userBBefore.PasswordSalt, userBAfter.PasswordSalt);
+        Assert.True(hasher.VerifyPassword(
+            AuthenticationApiWebApplicationFactory.UserAPassword,
+            userBAfter.PasswordHash,
+            userBAfter.PasswordSalt));
+        Assert.Equal(1L, GetSecurityVersion(factory, AuthenticationApiWebApplicationFactory.UserAId));
+        Assert.Equal(1L, GetSecurityVersion(factory, AuthenticationApiWebApplicationFactory.UserBId));
+
+        EmailMessage notification = Assert.Single(emailSender.SentMessages);
+        string notificationContent = string.Join(
+            " ",
+            notification.Subject,
+            notification.HtmlBody,
+            notification.PlainTextBody,
+            notification.IdempotencyKey);
+        Assert.Equal(AuthenticationApiWebApplicationFactory.UserAEmail, notification.Recipient);
+        Assert.DoesNotContain(AuthenticationApiWebApplicationFactory.UserAPassword, notificationContent);
+        Assert.DoesNotContain(newPassword, notificationContent);
+        Assert.DoesNotContain(userAAfter.PasswordHash, notificationContent);
+        Assert.DoesNotContain(userAAfter.PasswordSalt, notificationContent);
+
+        string tempDataCookie = GetTempDataCookie(response);
+        using HttpRequestMessage settingsRequest = CreateRequestWithCookie(
+            HttpMethod.Get,
+            "/Settings",
+            $"{userACookie}; {tempDataCookie}");
+        HttpResponseMessage settingsResponse = await client.SendAsync(settingsRequest);
+        string settingsPage = await settingsResponse.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, settingsResponse.StatusCode);
+        Assert.Contains("alert-success", settingsPage);
+    }
+
+    [Fact]
+    public async Task ChangePassword_ShouldRejectThePreviousPasswordAndAllowTheNewOneToSignIn()
+    {
+        const string newPassword = "pipeline-replacement-password";
+        using AuthenticationApiWebApplicationFactory factory = new();
+        string userACookie = factory.CreateCookie(
+            AuthenticationApiWebApplicationFactory.UserAId,
+            AuthenticationApiWebApplicationFactory.UserAEmail,
+            securityVersion: 1);
+        using HttpClient passwordChangeClient = CreateClient(factory);
+        AntiForgeryForm antiForgeryForm = await GetPasswordChangeFormAsync(
+            passwordChangeClient,
+            userACookie);
+        using HttpRequestMessage passwordChangeRequest = CreateRequestWithCookie(
+            HttpMethod.Post,
+            "/Settings/ChangePassword",
+            $"{userACookie}; {antiForgeryForm.Cookie}");
+        passwordChangeRequest.Content = CreatePasswordChangeContent(
+            antiForgeryForm,
+            AuthenticationApiWebApplicationFactory.UserAPassword,
+            newPassword);
+        HttpResponseMessage passwordChangeResponse =
+            await passwordChangeClient.SendAsync(passwordChangeRequest);
+
+        Assert.Equal(HttpStatusCode.Found, passwordChangeResponse.StatusCode);
+
+        using HttpClient oldPasswordLoginClient = CreateClient(factory);
+        using HttpClient newPasswordLoginClient = CreateClient(factory);
+        HttpResponseMessage oldPasswordLogin = await SubmitLoginAsync(
+            factory,
+            AuthenticationApiWebApplicationFactory.UserAPassword,
+            oldPasswordLoginClient);
+        HttpResponseMessage newPasswordLogin = await SubmitLoginAsync(
+            factory,
+            newPassword,
+            newPasswordLoginClient);
+
+        Assert.Equal(HttpStatusCode.OK, oldPasswordLogin.StatusCode);
+        Assert.Equal(HttpStatusCode.Found, newPasswordLogin.StatusCode);
+        Assert.Equal("/Recipes", newPasswordLogin.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task ChangePassword_WithoutAuthenticationOrAntiForgeryToken_ShouldNotChangeCredentials()
+    {
+        using AuthenticationApiWebApplicationFactory factory = new();
+        User userBefore = GetUser(factory, AuthenticationApiWebApplicationFactory.UserAId);
+        using HttpClient client = CreateClient(factory);
+
+        HttpResponseMessage unauthenticatedResponse = await client.PostAsync(
+            "/Settings/ChangePassword",
+            new FormUrlEncodedContent([]));
+
+        Assert.Equal(HttpStatusCode.Found, unauthenticatedResponse.StatusCode);
+        Assert.Equal("/Account/Login", unauthenticatedResponse.Headers.Location?.AbsolutePath);
+
+        string userACookie = factory.CreateCookie(
+            AuthenticationApiWebApplicationFactory.UserAId,
+            AuthenticationApiWebApplicationFactory.UserAEmail,
+            securityVersion: 1);
+        using HttpRequestMessage antiForgeryRequest = CreateRequestWithCookie(
+            HttpMethod.Post,
+            "/Settings/ChangePassword",
+            userACookie);
+        antiForgeryRequest.Content = new FormUrlEncodedContent(
+        [
+            new KeyValuePair<string, string>(
+                "ChangePassword.CurrentPassword",
+                AuthenticationApiWebApplicationFactory.UserAPassword),
+            new KeyValuePair<string, string>(
+                "ChangePassword.NewPassword",
+                "pipeline-replacement-password"),
+            new KeyValuePair<string, string>(
+                "ChangePassword.ConfirmNewPassword",
+                "pipeline-replacement-password")
+        ]);
+
+        HttpResponseMessage antiForgeryResponse = await client.SendAsync(antiForgeryRequest);
+
+        Assert.Equal(HttpStatusCode.BadRequest, antiForgeryResponse.StatusCode);
+        User userAfter = GetUser(factory, AuthenticationApiWebApplicationFactory.UserAId);
+        Assert.Equal(userBefore.PasswordHash, userAfter.PasswordHash);
+        Assert.Equal(userBefore.PasswordSalt, userAfter.PasswordSalt);
+    }
+
+    [Fact]
+    public async Task ChangePassword_ShouldReturnTooManyRequestsAfterTheConfiguredLimit()
+    {
+        const string newPassword = "pipeline-replacement-password";
+        using AuthenticationApiWebApplicationFactory factory = new();
+        string userACookie = factory.CreateCookie(
+            AuthenticationApiWebApplicationFactory.UserAId,
+            AuthenticationApiWebApplicationFactory.UserAEmail,
+            securityVersion: 1);
+        using HttpClient client = CreateClient(factory);
+        AntiForgeryForm antiForgeryForm = await GetPasswordChangeFormAsync(client, userACookie);
+        string requestCookie = $"{userACookie}; {antiForgeryForm.Cookie}";
+
+        for (int attempt = 0;
+             attempt < 5;
+             attempt++)
+        {
+            using HttpRequestMessage request = CreateRequestWithCookie(
+                HttpMethod.Post,
+                "/Settings/ChangePassword",
+                requestCookie);
+            request.Content = CreatePasswordChangeContent(
+                antiForgeryForm,
+                AuthenticationApiWebApplicationFactory.UserAPassword,
+                newPassword);
+
+            HttpResponseMessage response = await client.SendAsync(request);
+
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, response.StatusCode);
+        }
+
+        using HttpRequestMessage limitedRequest = CreateRequestWithCookie(
+            HttpMethod.Post,
+            "/Settings/ChangePassword",
+            requestCookie);
+        limitedRequest.Content = CreatePasswordChangeContent(
+            antiForgeryForm,
+            AuthenticationApiWebApplicationFactory.UserAPassword,
+            newPassword);
+
+        HttpResponseMessage limitedResponse = await client.SendAsync(limitedRequest);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, limitedResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task ChangePassword_WhenNotificationDeliveryFails_ShouldKeepTheNewPasswordAndShowAWarning()
+    {
+        const string newPassword = "pipeline-replacement-password";
+        using AuthenticationApiWebApplicationFactory factory = new(new ThrowingEmailSender());
+        string userACookie = factory.CreateCookie(
+            AuthenticationApiWebApplicationFactory.UserAId,
+            AuthenticationApiWebApplicationFactory.UserAEmail,
+            securityVersion: 1);
+        using HttpClient client = CreateClient(factory);
+        AntiForgeryForm antiForgeryForm = await GetPasswordChangeFormAsync(client, userACookie);
+        using HttpRequestMessage request = CreateRequestWithCookie(
+            HttpMethod.Post,
+            "/Settings/ChangePassword",
+            $"{userACookie}; {antiForgeryForm.Cookie}");
+        request.Content = CreatePasswordChangeContent(
+            antiForgeryForm,
+            AuthenticationApiWebApplicationFactory.UserAPassword,
+            newPassword);
+
+        HttpResponseMessage response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal("/Settings", response.Headers.Location?.OriginalString);
+        User changedUser = GetUser(factory, AuthenticationApiWebApplicationFactory.UserAId);
+        Assert.True(new PasswordHasher().VerifyPassword(
+            newPassword,
+            changedUser.PasswordHash,
+            changedUser.PasswordSalt));
+
+        string tempDataCookie = GetTempDataCookie(response);
+        using HttpRequestMessage settingsRequest = CreateRequestWithCookie(
+            HttpMethod.Get,
+            "/Settings",
+            $"{userACookie}; {tempDataCookie}");
+        HttpResponseMessage settingsResponse = await client.SendAsync(settingsRequest);
+        string settingsPage = await settingsResponse.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, settingsResponse.StatusCode);
+        Assert.Contains("alert-success", settingsPage);
+        Assert.Contains("alert-warning", settingsPage);
+    }
+
+    [Fact]
+    public async Task ChangePassword_WhenPersistenceFails_ShouldNotNotifyOrReportSuccess()
+    {
+        const string newPassword = "pipeline-replacement-password";
+        using AuthenticationApiWebApplicationFactory factory = new(throwOnPasswordUpdate: true);
+        User userBefore = GetUser(factory, AuthenticationApiWebApplicationFactory.UserAId);
+        InMemoryEmailSender emailSender = Assert.IsType<InMemoryEmailSender>(
+            factory.Services.GetRequiredService<IEmailSender>());
+        string userACookie = factory.CreateCookie(
+            AuthenticationApiWebApplicationFactory.UserAId,
+            AuthenticationApiWebApplicationFactory.UserAEmail,
+            securityVersion: 1);
+        using HttpClient client = CreateClient(factory);
+        AntiForgeryForm antiForgeryForm = await GetPasswordChangeFormAsync(client, userACookie);
+        using HttpRequestMessage request = CreateRequestWithCookie(
+            HttpMethod.Post,
+            "/Settings/ChangePassword",
+            $"{userACookie}; {antiForgeryForm.Cookie}");
+        request.Content = CreatePasswordChangeContent(
+            antiForgeryForm,
+            AuthenticationApiWebApplicationFactory.UserAPassword,
+            newPassword);
+
+        HttpResponseMessage response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Null(response.Headers.Location);
+        Assert.Empty(emailSender.SentMessages);
+        User userAfter = GetUser(factory, AuthenticationApiWebApplicationFactory.UserAId);
+        Assert.Equal(userBefore.PasswordHash, userAfter.PasswordHash);
+        Assert.Equal(userBefore.PasswordSalt, userAfter.PasswordSalt);
+    }
+
+    [Fact]
     public async Task MissingSecurityVersionCredentials_ShouldBeRejected()
     {
         using AuthenticationApiWebApplicationFactory factory = new();
@@ -536,6 +817,28 @@ public class AuthenticationPipelineTests
         return securityVersion.Value;
     }
 
+    private static User GetUser(
+        AuthenticationApiWebApplicationFactory factory,
+        int userId)
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        User? user = scope.ServiceProvider
+            .GetRequiredService<IUserRepository>()
+            .GetById(userId);
+
+        return Assert.IsType<User>(user);
+    }
+
+    private static string GetTempDataCookie(HttpResponseMessage response)
+    {
+        return Assert.Single(
+            response.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith(
+                ".AspNetCore.Mvc.CookieTempDataProvider=",
+                StringComparison.Ordinal))
+            .Split(';', 2)[0];
+    }
+
     private static async Task<AntiForgeryForm> GetGlobalSignOutFormAsync(
         HttpClient client,
         string authenticationCookie)
@@ -547,10 +850,42 @@ public class AuthenticationPipelineTests
             authenticationCookie);
     }
 
+    private static async Task<AntiForgeryForm> GetPasswordChangeFormAsync(
+        HttpClient client,
+        string authenticationCookie)
+    {
+        return await GetPostFormAsync(
+            client,
+            "/Settings",
+            "/Settings/ChangePassword",
+            authenticationCookie);
+    }
+
     private static async Task<string> SignInAndGetCookieAsync(
         AuthenticationApiWebApplicationFactory factory)
     {
         using HttpClient client = CreateClient(factory);
+        HttpResponseMessage response = await SubmitLoginAsync(
+            factory,
+            AuthenticationApiWebApplicationFactory.UserAPassword,
+            client);
+
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal("/Recipes", response.Headers.Location?.OriginalString);
+
+        return Assert.Single(
+            response.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith(
+                "CarteDeBucate.Auth.v2=",
+                StringComparison.Ordinal))
+            .Split(';', 2)[0];
+    }
+
+    private static async Task<HttpResponseMessage> SubmitLoginAsync(
+        AuthenticationApiWebApplicationFactory factory,
+        string password,
+        HttpClient client)
+    {
         AntiForgeryForm antiForgeryForm = await GetPostFormAsync(
             client,
             "/Account/Login",
@@ -567,22 +902,32 @@ public class AuthenticationPipelineTests
             new KeyValuePair<string, string>(
                 "Email",
                 AuthenticationApiWebApplicationFactory.UserAEmail),
-            new KeyValuePair<string, string>(
-                "Password",
-                AuthenticationApiWebApplicationFactory.UserAPassword)
+            new KeyValuePair<string, string>("Password", password)
         ]);
 
-        HttpResponseMessage response = await client.SendAsync(request);
+        return await client.SendAsync(request);
+    }
 
-        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
-        Assert.Equal("/Recipes", response.Headers.Location?.OriginalString);
-
-        return Assert.Single(
-            response.Headers.GetValues("Set-Cookie"),
-            value => value.StartsWith(
-                "CarteDeBucate.Auth.v2=",
-                StringComparison.Ordinal))
-            .Split(';', 2)[0];
+    private static FormUrlEncodedContent CreatePasswordChangeContent(
+        AntiForgeryForm antiForgeryForm,
+        string currentPassword,
+        string newPassword)
+    {
+        return new FormUrlEncodedContent(
+        [
+            new KeyValuePair<string, string>(
+                "__RequestVerificationToken",
+                antiForgeryForm.Token),
+            new KeyValuePair<string, string>(
+                "ChangePassword.CurrentPassword",
+                currentPassword),
+            new KeyValuePair<string, string>(
+                "ChangePassword.NewPassword",
+                newPassword),
+            new KeyValuePair<string, string>(
+                "ChangePassword.ConfirmNewPassword",
+                newPassword)
+        ]);
     }
 
     private static async Task<string> CreateExtensionTokenAsync(
@@ -645,7 +990,7 @@ public class AuthenticationPipelineTests
             formMatch.Groups["content"].Value,
             "<input\\b(?=[^>]*\\bname=\"__RequestVerificationToken\")(?=[^>]*\\bvalue=\"(?<token>[^\"]+)\")[^>]*>",
             RegexOptions.Singleline);
-        Assert.True(tokenMatch.Success, "The Settings global sign-out form did not contain an anti-forgery token.");
+        Assert.True(tokenMatch.Success, $"The form for {actionUri} did not contain an anti-forgery token.");
 
         string antiForgeryCookie = Assert.Single(
             response.Headers.GetValues("Set-Cookie"),
@@ -705,6 +1050,16 @@ public class AuthenticationPipelineTests
     }
 
     private sealed record AntiForgeryForm(string Token, string Cookie);
+
+    private sealed class ThrowingEmailSender : IEmailSender
+    {
+        public Task SendAsync(
+            EmailMessage message,
+            CancellationToken cancellationToken = default)
+        {
+            throw new EmailDeliveryException(EmailDeliveryFailureCode.ProviderFailure);
+        }
+    }
 }
 
 public sealed class AuthenticationApiWebApplicationFactory
@@ -725,15 +1080,37 @@ public sealed class AuthenticationApiWebApplicationFactory
 
     private readonly string _temporaryDirectory;
     private readonly string _redisConnectionString;
+    private readonly IEmailSender? _emailSenderOverride;
+    private readonly bool _throwOnPasswordUpdate;
 
     public AuthenticationApiWebApplicationFactory()
-        : this(string.Empty)
+        : this(string.Empty, null, throwOnPasswordUpdate: false)
     {
     }
 
     internal AuthenticationApiWebApplicationFactory(string redisConnectionString)
+        : this(redisConnectionString, null, throwOnPasswordUpdate: false)
+    {
+    }
+
+    internal AuthenticationApiWebApplicationFactory(IEmailSender emailSender)
+        : this(string.Empty, emailSender, throwOnPasswordUpdate: false)
+    {
+    }
+
+    internal AuthenticationApiWebApplicationFactory(bool throwOnPasswordUpdate)
+        : this(string.Empty, null, throwOnPasswordUpdate)
+    {
+    }
+
+    private AuthenticationApiWebApplicationFactory(
+        string redisConnectionString,
+        IEmailSender? emailSenderOverride,
+        bool throwOnPasswordUpdate)
     {
         _redisConnectionString = redisConnectionString;
+        _emailSenderOverride = emailSenderOverride;
+        _throwOnPasswordUpdate = throwOnPasswordUpdate;
         _temporaryDirectory = Path.Combine(
             Path.GetTempPath(),
             "CarteDeBucate.AuthenticationPipelineTests",
@@ -849,6 +1226,20 @@ public sealed class AuthenticationApiWebApplicationFactory
         });
         builder.ConfigureTestServices(services =>
         {
+            if (_throwOnPasswordUpdate)
+            {
+                services.RemoveAll<IUserRepository>();
+                services.AddScoped<IUserRepository>(_ =>
+                    new ThrowingPasswordUpdateUserRepository(
+                        AppServiceFactory.CreateDatabaseUserRepository(DatabasePath)));
+            }
+
+            if (_emailSenderOverride is not null)
+            {
+                services.RemoveAll<IEmailSender>();
+                services.AddSingleton(_emailSenderOverride);
+            }
+
             services.RemoveAll<IRecipeLibraryService>();
             services.AddSingleton(SaveProbe);
             services.AddSingleton(ExistsProbe);
@@ -874,7 +1265,7 @@ public sealed class AuthenticationApiWebApplicationFactory
     {
         return new Dictionary<string, string?>
         {
-            ["DatabasePath"] = Path.Combine(_temporaryDirectory, "recipes.db"),
+            ["DatabasePath"] = DatabasePath,
             ["Application:PublicBaseUrl"] = "https://integration.example.test",
             ["Jwt:Key"] = TestJwtKey,
             ["Jwt:Issuer"] = TestJwtIssuer,
@@ -886,6 +1277,8 @@ public sealed class AuthenticationApiWebApplicationFactory
                 "https://integration-test-extension-id.chromiumapp.org/authentication-callback"
         };
     }
+
+    private string DatabasePath => Path.Combine(_temporaryDirectory, "recipes.db");
 
     private static string CreateTokenWithoutSecurityVersion(string userId, string email)
     {
@@ -908,6 +1301,34 @@ public sealed class AuthenticationApiWebApplicationFactory
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
+}
+
+internal sealed class ThrowingPasswordUpdateUserRepository : IUserRepository
+{
+    private readonly IUserRepository _inner;
+
+    public ThrowingPasswordUpdateUserRepository(IUserRepository inner)
+    {
+        _inner = inner;
+    }
+
+    public void Add(User user) => _inner.Add(user);
+
+    public User? GetByEmail(string email) => _inner.GetByEmail(email);
+
+    public User? GetById(int userId) => _inner.GetById(userId);
+
+    public long? GetSecurityVersion(int userId) => _inner.GetSecurityVersion(userId);
+
+    public bool IncrementSecurityVersion(int userId) => _inner.IncrementSecurityVersion(userId);
+
+    public bool UpdatePassword(UserPasswordUpdate update)
+    {
+        throw new InvalidOperationException("Simulated password persistence failure.");
+    }
+
+    public bool UpdatePreferredCulture(int userId, string preferredCulture) =>
+        _inner.UpdatePreferredCulture(userId, preferredCulture);
 }
 
 public sealed class RecipeSaveProbe

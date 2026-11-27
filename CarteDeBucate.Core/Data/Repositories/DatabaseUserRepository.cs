@@ -121,6 +121,31 @@ public class DatabaseUserRepository : IUserRepository
         return command.ExecuteNonQuery() == 1;
     }
 
+    public bool UpdatePassword(UserPasswordUpdate update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE Users
+            SET PasswordHash = $passwordHash,
+                PasswordSalt = $passwordSalt
+            WHERE Id = $userId
+              AND PasswordHash = $expectedPasswordHash
+              AND PasswordSalt = $expectedPasswordSalt;
+        """;
+        command.Parameters.AddWithValue("$userId", update.UserId);
+        command.Parameters.AddWithValue("$expectedPasswordHash", update.ExpectedPasswordHash);
+        command.Parameters.AddWithValue("$expectedPasswordSalt", update.ExpectedPasswordSalt);
+        command.Parameters.AddWithValue("$passwordHash", update.ReplacementPasswordHash);
+        command.Parameters.AddWithValue("$passwordSalt", update.ReplacementPasswordSalt);
+
+        return command.ExecuteNonQuery() == 1;
+    }
+
     public bool UpdatePreferredCulture(int userId, string preferredCulture)
     {
         using var connection = new SqliteConnection(_connectionString);

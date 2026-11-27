@@ -78,6 +78,17 @@
   <data name="Settings_GlobalSignOut_Submit" xml:space="preserve"><value>Deconectează-te de pe toate dispozitivele</value></data>
   <data name="Settings_GlobalSignOut_Confirmation" xml:space="preserve"><value>Ești sigur că vrei să te deconectezi de pe toate dispozitivele? Va trebui să te autentifici din nou pe fiecare dispozitiv, inclusiv pe acesta.</value></data>
   <data name="Settings_GlobalSignOut_Submitting" xml:space="preserve"><value>Se deconectează…</value></data>
+  <data name="Settings_PasswordChange_Title" xml:space="preserve"><value>Schimbă parola</value></data>
+  <data name="Settings_PasswordChange_Description" xml:space="preserve"><value>Introdu parola curentă și alege o parolă nouă pentru contul tău.</value></data>
+  <data name="Settings_PasswordChange_CurrentPassword" xml:space="preserve"><value>Parola curentă</value></data>
+  <data name="Settings_PasswordChange_NewPassword" xml:space="preserve"><value>Parola nouă</value></data>
+  <data name="Settings_PasswordChange_ConfirmNewPassword" xml:space="preserve"><value>Confirmă parola nouă</value></data>
+  <data name="Settings_PasswordChange_Requirement" xml:space="preserve"><value>Parola nouă trebuie să aibă cel puțin 12 caractere.</value></data>
+  <data name="Settings_PasswordChange_Submit" xml:space="preserve"><value>Schimbă parola</value></data>
+  <data name="Settings_PasswordChange_Submitting" xml:space="preserve"><value>Se schimbă parola…</value></data>
+  <data name="Settings_PasswordChange_Success" xml:space="preserve"><value>Parola a fost schimbată.</value></data>
+  <data name="Settings_PasswordChange_NotificationWarning" xml:space="preserve"><value>Parola a fost schimbată, dar nu am putut trimite e-mailul de notificare.</value></data>
+  <data name="Settings_PasswordChange_Failed" xml:space="preserve"><value>Nu am putut schimba parola. Încearcă din nou.</value></data>
   <data name="Settings_EmailChange_Title" xml:space="preserve"><value>Schimbă adresa de e-mail</value></data>
   <data name="Settings_EmailChange_Description" xml:space="preserve"><value>Adresa actuală este {0}. Confirmă noua adresă prin e-mail.</value></data>
   <data name="Settings_EmailChange_NewEmail" xml:space="preserve"><value>Adresă nouă de e-mail</value></data>

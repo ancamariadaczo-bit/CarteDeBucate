@@ -5,5 +5,6 @@ public interface IUserRepository
     User? GetById(int userId);
     long? GetSecurityVersion(int userId);
     bool IncrementSecurityVersion(int userId);
+    bool UpdatePassword(UserPasswordUpdate update);
     bool UpdatePreferredCulture(int userId, string preferredCulture);
 }
