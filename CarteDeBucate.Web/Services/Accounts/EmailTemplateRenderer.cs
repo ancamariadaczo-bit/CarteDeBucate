@@ -18,6 +18,8 @@ public sealed class EmailTemplateRenderer : IEmailTemplateRenderer
                 RenderConfirmationTemplate("EmailChangeVerification", request, culture),
             EmailTemplateId.PreviousAddressChangeNotification =>
                 RenderPreviousAddressChangeNotification(request, culture),
+            EmailTemplateId.PasswordChangedNotification =>
+                RenderPasswordChangedNotification(culture),
             _ => throw new ArgumentOutOfRangeException(nameof(request))
         };
     }
@@ -52,6 +54,16 @@ public sealed class EmailTemplateRenderer : IEmailTemplateRenderer
             culture,
             HtmlEncoder.Default.Encode(request.NewEmail),
             request.NewEmail);
+    }
+
+    private static RenderedEmailTemplate RenderPasswordChangedNotification(
+        CultureInfo culture)
+    {
+        return RenderTemplate(
+            "PasswordChangedNotification",
+            culture,
+            string.Empty,
+            string.Empty);
     }
 
     private static RenderedEmailTemplate RenderTemplate(

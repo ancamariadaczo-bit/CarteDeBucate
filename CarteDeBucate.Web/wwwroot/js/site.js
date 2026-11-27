@@ -10,6 +10,8 @@ document.addEventListener("DOMContentLoaded", () => {
         "form[data-import-recipe-form='true']");
     const globalSignOutForm = document.querySelector(
         "form[data-global-sign-out-form='true']");
+    const passwordChangeForms = document.querySelectorAll(
+        "form[data-password-change-form='true']");
 
     editableForms.forEach((form) => {
         form.dataset.hasUnsavedChanges = "false";
@@ -33,6 +35,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (globalSignOutForm !== null) {
         globalSignOutForm.addEventListener("submit", confirmGlobalSignOut);
     }
+
+    document.querySelectorAll("[data-password-toggle]").forEach((button) => {
+        button.addEventListener("click", togglePasswordVisibility);
+    });
+
+    passwordChangeForms.forEach((form) => {
+        form.addEventListener("submit", guardPasswordChangeSubmission);
+    });
 });
 
 window.addEventListener("beforeunload", (event) => {
@@ -138,6 +148,70 @@ function confirmGlobalSignOut(event) {
     if (submitLabel !== null) {
         submitLabel.textContent = form.dataset.submittingLabel;
     }
+}
+
+function togglePasswordVisibility(event) {
+    const button = event.currentTarget;
+    const input = button.closest(".input-group")?.querySelector("input");
+
+    if (input === null || input === undefined) {
+        return;
+    }
+
+    const showing = input.type === "text";
+    input.type = showing ? "password" : "text";
+    button.textContent = showing
+        ? button.dataset.showLabel
+        : button.dataset.hideLabel;
+    button.setAttribute("aria-label", button.textContent);
+    button.setAttribute("aria-pressed", String(!showing));
+}
+
+function guardPasswordChangeSubmission(event) {
+    const form = event.currentTarget;
+
+    if (form.dataset.submitted === "true") {
+        event.preventDefault();
+        return;
+    }
+
+    if (!isPasswordChangeFormValid(form)) {
+        event.preventDefault();
+        return;
+    }
+
+    const submitButton = form.querySelector(
+        "button[data-password-change-submit='true']");
+    const submitLabel = form.querySelector(
+        "[data-password-change-submit-label='true']");
+
+    form.dataset.submitted = "true";
+    form.setAttribute("aria-busy", "true");
+
+    if (submitButton !== null) {
+        submitButton.disabled = true;
+    }
+
+    if (submitLabel !== null) {
+        submitLabel.textContent = form.dataset.submittingLabel;
+    }
+}
+
+function isPasswordChangeFormValid(form) {
+    if (!form.checkValidity()) {
+        return false;
+    }
+
+    if (window.jQuery === undefined) {
+        return true;
+    }
+
+    const jqueryForm = window.jQuery(form);
+    const validator = jqueryForm.data("validator");
+
+    return validator === undefined ||
+        typeof jqueryForm.valid !== "function" ||
+        jqueryForm.valid();
 }
 
 function isEditableFormField(element) {

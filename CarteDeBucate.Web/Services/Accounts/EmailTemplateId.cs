@@ -2,5 +2,6 @@ public enum EmailTemplateId
 {
     RegistrationVerification,
     EmailChangeVerification,
-    PreviousAddressChangeNotification
+    PreviousAddressChangeNotification,
+    PasswordChangedNotification
 }
