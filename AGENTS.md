@@ -12,6 +12,7 @@
 
 - Product and technical documentation is in Plane, project CDB, under Pages. Read the page `Start here` first: https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/78c4cfc5-c607-4e3a-9ed4-5d688b2bb089
 - `Start here` holds the working rules, the page templates and the index of all pages. The page `Architecture` describes the system as it is today.
+- The new web app has two pages of its own: `Architecture: Frontend` (how it is built): https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/005efa3a-b738-4d9d-96de-bf9698fac86c and `Roadmap: Web UI` (its stages and work items, including the backend sub-items under CDB-12): https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/cd66405b-4c13-429f-9341-45bfaa85eca4
 - The code is the source of truth. When a page and the code disagree, trust the code and say so.
 
 ## How a change is made
@@ -28,7 +29,9 @@ A feature is a change to the product. A change that alters behaviour goes throug
 - The PRD, HLD and DTD are pages in Plane, named `[TYPE] YYYY-MM-DD Area: Change (CDB-N)`. Each starts with a status line that is either Draft or Ready.
 - An idea that comes before a PRD can have a `[BRIEF]` page with the same naming and status line (see Ideas below).
 - Do not implement from a page whose status is Draft.
+- Each PRD, HLD and DTD is written in its own thread or session that a person starts, one document at a time, and a person reviews it before the next one starts. Agents may create work items and modules, but never start one of these documents on their own.
 - Small changes such as bug fixes and chores skip the four steps. They need only a work item with enough detail.
+- Technical work that a user never sees, such as a new package, an API used only by our own apps, a migration or the switch-over, has no PRD. It goes HLD, DTD, sub-items. When an API serves a screen, the HLD of that screen designs the endpoints together with the screen, and the API item gets only a DTD and sub-items, after that HLD is Ready.
 - If you find that a page and the code disagree, or that a page is missing something you need, stop and say so. Do not fill the gap with a guess.
 
 ## Ideas
@@ -72,7 +75,7 @@ Work items are in Plane, project CDB. They move through the columns from left to
 | Done | The pull request is merged. | The person or agent who merged it |
 | Won't Do | Dropped, with the reason in a comment. Also for dropped ideas. | A person only |
 
-- An item enters Ready for dev only when its PRD, HLD and DTD are Ready and its sub-items exist. For a small change, the work item itself has enough detail instead.
+- An item enters Ready for dev only when its documents are Ready and its sub-items exist. Its documents are the PRD, HLD and DTD; for technical work the HLD and DTD; for an API item designed in its screen's HLD, that HLD and its own DTD. For a small change, the work item itself has enough detail instead.
 - Start only on items in Ready for dev. Never start on an item in Backlog, To Do or Grooming, even if it looks simple.
 - When you start, move the item to In Progress and assign it. One item, one owner.
 - Work on one sub-item at a time. One sub-item is one pull request.
