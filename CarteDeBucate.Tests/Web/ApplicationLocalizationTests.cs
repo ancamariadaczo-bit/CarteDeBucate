@@ -12,7 +12,7 @@ public class ApplicationLocalizationTests
         RequestLocalizationOptions options = ApplicationLocalization.CreateOptions();
 
         Assert.Equal("en-US", options.DefaultRequestCulture.Culture.Name);
-        Assert.Equal(["en-US", "ro-RO"], options.SupportedCultures.Select(c => c.Name));
+        Assert.Equal(["en-US", "ro-RO"], options.SupportedCultures!.Select(c => c.Name));
         Assert.IsType<PreferredCultureRequestCultureProvider>(
             options.RequestCultureProviders[0]);
         Assert.IsType<CookieRequestCultureProvider>(

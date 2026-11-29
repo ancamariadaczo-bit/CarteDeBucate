@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
@@ -39,7 +40,7 @@ public sealed class RecipePhotoUrlImporter : IRecipePhotoUrlImporter
         string imageUrl,
         CancellationToken cancellationToken = default)
     {
-        if (!TryCreateDestination(imageUrl, out Uri currentDestination))
+        if (!TryCreateDestination(imageUrl, out Uri? currentDestination))
         {
             return Failure(
                 RecipePhotoUrlImportResultCode.InvalidUrl,
@@ -168,7 +169,9 @@ public sealed class RecipePhotoUrlImporter : IRecipePhotoUrlImporter
         }
     }
 
-    private static bool TryCreateDestination(string imageUrl, out Uri destination)
+    private static bool TryCreateDestination(
+        string imageUrl,
+        [NotNullWhen(true)] out Uri? destination)
     {
         if (Uri.TryCreate(imageUrl?.Trim(), UriKind.Absolute, out destination) &&
             (destination.Scheme == Uri.UriSchemeHttp ||
