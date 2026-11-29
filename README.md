@@ -138,7 +138,7 @@ the automatic checks, not to the reviews.
 | Who runs it | The author's agent, or the `pre-push` hook through Codex | The Claude GitHub Action (Opus, medium effort), a reviewer that did not write the code |
 | Looks at | Only the new commits | The whole pull request, the work item, the rules and the rest of the repository |
 | Hunts for | Bugs, security holes, behaviour no test proves | Scope creep, wrong placement, duplicated helpers, rule breaks, weak tests, an unclear description |
-| Leaves | The line `Local review ran:` in the pull request description | Comments on the lines and a brief for the human reviewer: what changed, where to look hardest, a test audit, findings and rule candidates |
+| Leaves | The line `Local review ran:` in the pull request description | Comments on the lines and a short brief for the human reviewer: verdict, what changed, where to look, what tests do not prove, findings. The full detail is folded away for agents |
 
 The brief starts with a verdict, `Ready for a person: yes`, `yes, with notes`
 or `no`. The reviewer cannot read Plane, so it checks scope against the block
@@ -149,6 +149,11 @@ Every finding has a priority (P0 to P3), a category (bug, security, scope,
 placement, duplicate, rule, test, description) and a confidence (high or
 medium). A finding that repeats gets a line starting with `Rule candidate:`, so
 a person can decide whether it becomes a new rule or check.
+
+The brief and the line comments are short for people: one line per finding and
+nothing about checks that found nothing. The full detail, every finding with
+its problem, reason and fix, the whole test audit and the limits, sits in a
+folded block `Details for agents`, for the agent that fixes the findings.
 
 ### When the GitHub review runs
 
