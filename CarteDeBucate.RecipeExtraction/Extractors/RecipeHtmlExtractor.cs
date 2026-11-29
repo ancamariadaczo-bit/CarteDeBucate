@@ -130,7 +130,7 @@ public class RecipeHtmlExtractor
     {
         foreach (string attributeName in new[] { "content", "src", "href" })
         {
-            string? value = node.GetAttributeValue(attributeName, null);
+            string? value = node.GetAttributeValue(attributeName, string.Empty);
 
             if (!string.IsNullOrWhiteSpace(value))
             {

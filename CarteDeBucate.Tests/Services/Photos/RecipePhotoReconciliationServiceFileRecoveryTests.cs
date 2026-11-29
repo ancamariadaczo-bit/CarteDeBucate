@@ -336,7 +336,8 @@ public sealed class RecipePhotoReconciliationServiceFileRecoveryTests
     private sealed class ReconciliationStorage : IRecipePhotoStorage
     {
         public List<StagedRecipePhotoDeletionInventoryItem>
-            QuarantinedDeletions { get; } = [];
+            QuarantinedDeletions
+        { get; } = [];
 
         public List<RecipePhotoStorageFileInventoryItem> FinalFiles
         {
