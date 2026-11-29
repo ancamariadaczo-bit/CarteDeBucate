@@ -14,6 +14,7 @@ Skills. Load the `SKILL.md` when its case comes up:
 
 | Skill | When to use it | Path |
 | --- | --- | --- |
+| `pr-review` | Every code review: checks a change against `.agents/rules` and loads the language skills below | `.agents/skills/pr-review/SKILL.md` |
 | `dotnet-code-review` | Reviewing C# and .NET changes | `.agents/skills/dotnet-code-review/SKILL.md` |
 | `javascript-code-review` | Reviewing JavaScript and Chrome Extension changes | `.agents/skills/javascript-code-review/SKILL.md` |
 
@@ -22,10 +23,11 @@ Skills. Load the `SKILL.md` when its case comes up:
 
 ## Code reviews
 
-- Use `$dotnet-code-review` for C# and .NET code reviews in this repository.
-- Use `$javascript-code-review` for JavaScript and Chrome Extension code reviews in this repository.
-- Follow the workflow, severity levels and output format of the skill.
-- When the versioned `.githooks/pre-push` hook starts either `codex review`, review exactly the base selected by that command.
+- Use `$pr-review` for every code review in this repository. Quick mode runs before every push and asks whether the code is correct: the author's agent runs the checks and hunts for defects in the new commits, then fills in the line `Local review ran:` in the pull request. Full mode runs on the pull request and asks whether it is the right change and ready for a person: a fresh reviewer checks scope, placement, duplicates, rules and tests, and writes a brief for the human reviewer. It loads `$dotnet-code-review` for C# and .NET and `$javascript-code-review` for JavaScript and the Chrome Extension.
+- Follow the workflow, severity levels and output format of the skills.
+- When the versioned `.githooks/pre-push` hook starts `codex review`, review exactly the base selected by that command.
+- On GitHub, the workflow `PR review` runs full mode on each pull request with the Claude GitHub Action (Opus, medium effort). It posts its findings on their lines, and keeps one review comment per pull request that shows a review is running and then holds the brief. It runs once when a pull request is opened or leaves draft; adding the label `review-again` runs it again. It needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN`, set by a person.
+- The review never approves or merges. A person reviews every pull request.
 
 ## Where the documentation lives
 
@@ -69,11 +71,13 @@ A person moves an idea to To Do once Attila and Anca agree it will be done. If i
 
 ## Ending a step
 
-The agent stays one step ahead. When it finishes a step of the process, it ends its reply with:
+The agent stays one step ahead. Whenever it finishes a piece of work (a push, a pull request opened or merged, a page written, a decision applied), it ends that reply with:
 
-1. **Done:** what this step produced, with links.
+1. **Done:** what the work produced, with links.
 2. **Where we are:** the item's path with arrows and the current step in bold, for example `Idea ✓ → Brief ✓ → **To Do** → PRD → HLD → DTD → Sub-items → Build → Review → Done`.
 3. **Next:** the next step, who it waits on, and one recommendation, asked as a question.
+
+A reply that only answers a question does not need it.
 
 The agent does not start a step that needs a person's yes, such as moving an item to To Do or marking a page Ready. It asks.
 

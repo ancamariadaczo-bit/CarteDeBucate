@@ -91,14 +91,15 @@ npm test
 ```
 
 After the tests pass, the hook checks whether Codex CLI is installed and logged
-in. When it is available, the hook runs a C# code review followed by a
-JavaScript code review for the commits that are about to be pushed. Both
-reviews use the same base selected from the exact local and remote refs supplied
-by Git.
+in. When it is available, the hook runs a quick review with the `pr-review`
+skill for the commits that are about to be pushed. The skill checks the change
+against the rules in `.agents/rules` and uses the C# and JavaScript review
+skills for the code. The review uses the base selected from the exact local and
+remote refs supplied by Git.
 
-If Codex CLI is missing or logged out, the reviews are skipped and the push
-continues after the tests. If either review starts but cannot be completed, the
-push is cancelled. After both reviews succeed, the hook displays the findings
+If Codex CLI is missing or logged out, the review is skipped and the push
+continues after the tests. If the review starts but cannot be completed, the
+push is cancelled. After the review succeeds, the hook displays the findings
 and asks for explicit confirmation before continuing with the push.
 
 To prevent a review from covering different code than the push, the hook accepts
@@ -120,7 +121,94 @@ After a successful push, GitHub Actions runs the backend checks and the JavaScri
 
 Render is configured to deploy only after the CI checks pass.
 
+See [Code review](#code-review) for the review that runs on each pull request.
+
 For more information, see the page [How to: test and deploy](https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/abdb14b3-d4ac-4b43-baa6-fe88f6360541) in Plane.
+
+## Code review
+
+Every change gets two reviews, each with its own question. Both use the
+`pr-review` skill in `.agents/skills/pr-review`, which checks a change against
+the rules in `.agents/rules`. Neither review approves or merges: a person
+reviews every pull request. Formatting, the build, tests and coverage belong to
+the automatic checks, not to the reviews.
+
+| | Quick mode, before push | Full mode, on the pull request |
+| --- | --- | --- |
+| Question | Is this code correct? | Is this the right change, and is it ready for a person? |
+| Who runs it | The author's agent, or the `pre-push` hook through Codex | The Claude GitHub Action (Opus, medium effort), a reviewer that did not write the code |
+| Looks at | Only the new commits | The whole pull request, the work item, the rules and the rest of the repository |
+| Hunts for | Bugs, security holes, behaviour no test proves | Scope creep, wrong placement, duplicated helpers, rule breaks, weak tests, an unclear description |
+| Leaves | The line `Local review ran:` in the pull request description | Comments on the lines and a brief for the human reviewer: what changed, where to look hardest, a test audit, findings and rule candidates |
+
+The brief starts with a verdict, `Ready for a person: yes`, `yes, with notes`
+or `no`. The reviewer cannot read Plane, so it checks scope against the block
+`Scope from the work item` in the pull request description, which the author
+fills in from the work item.
+
+Every finding has a priority (P0 to P3), a category (bug, security, scope,
+placement, duplicate, rule, test, description) and a confidence (high or
+medium). A finding that repeats gets a line starting with `Rule candidate:`, so
+a person can decide whether it becomes a new rule or check.
+
+### When the GitHub review runs
+
+- Once, when a pull request is opened, reopened or leaves draft. Drafts and
+  pull requests from forks are skipped.
+- Again when a person adds the label `review-again`. This reviews the pull
+  request as it is now, including new commits, and sorts the findings into
+  fixed, still open and new. The run takes the label off when it ends, so
+  adding it again starts the next review. The label is created once per
+  repository under Issues, Labels, New label.
+- New pushes alone do not start a review, to save usage. "Re-run jobs" in the
+  Actions tab is no substitute: it reviews the commit of the first run again.
+- Two runs on one pull request wait for each other. A run stops after 15
+  minutes.
+
+### The review comment
+
+Each pull request has one review comment, posted by `github-actions`, that the
+workflow keeps up to date:
+
+- When a review starts, the top line says `Review running`, on which commit,
+  with a link to the run. The brief of the previous review stays below it
+  until the new one is ready, so the reviewer can compare with it.
+- When the review finishes, the top line says `Review finished`, with the
+  commit and how long it took, and the new brief replaces the old one.
+- When the review fails, is stopped or ends without a brief, the top line says
+  so and the previous brief stays. Adding the label `review-again` tries again.
+
+The comment keeps its place in the conversation, so after a later review it
+is found higher up, not at the bottom. The script that writes it is
+`.github/scripts/pr-review-comment.sh`. The findings on lines are posted by
+`claude` during the review.
+
+### Setting up the GitHub review
+
+The workflow is `.github/workflows/pr-review.yml`. It needs the repository
+secret `CLAUDE_CODE_OAUTH_TOKEN`, a Claude subscription token:
+
+1. On your computer, run `claude setup-token` and sign in with the Claude
+   account whose subscription pays (Pro or Max).
+2. Copy the token as one line. The terminal wraps it, and copying across the
+   wrap adds a space or line break that breaks the token. Paste it into a
+   text editor and join it if needed.
+3. In GitHub, open the repository's Settings, then Secrets and variables,
+   **Actions** (not Agents), and add a new repository secret named
+   `CLAUDE_CODE_OAUTH_TOKEN`. Never write the token anywhere else.
+
+The Action skips its run while the workflow file on a pull request differs from
+the one on `main`, so a change to the workflow is tested only after it is
+merged.
+
+### What it costs
+
+- Claude: each review draws from the subscription's usage limits, like a short
+  Claude Code session. Nothing is billed separately.
+- GitHub: standard runners are free for public repositories. For a private
+  repository, the owner's plan includes a monthly amount of runner time (about
+  2,000 Linux minutes on GitHub Free). Usage is shown under the owner's
+  Settings, Billing and licensing.
 
 ## Development workflow
 
@@ -133,7 +221,7 @@ git push
 ```
 
 The push automatically triggers the local tests. When Codex CLI is available and
-logged in, it also runs the C# and JavaScript code reviews and asks for
+logged in, it also runs the quick review and asks for
 confirmation. A failed test, an incomplete review that was started, or a
 rejected confirmation cancels the push before the code is sent to GitHub.
 
