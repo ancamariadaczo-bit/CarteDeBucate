@@ -92,19 +92,19 @@ verify_push_source || exit 1
 
 if ! command -v codex >/dev/null 2>&1; then
     echo ""
-    echo "Codex CLI is not installed. Skipping code reviews."
+    echo "Codex CLI is not installed. Skipping the code review."
     exit 0
 fi
 
 if ! codex login status >/dev/null 2>&1; then
     echo ""
-    echo "Codex is not logged in. Skipping code reviews."
+    echo "Codex is not logged in. Skipping the code review."
     exit 0
 fi
 
 if [ "$PUSH_LOCAL_OID" = "$ZERO_OID" ]; then
     echo ""
-    echo "Deleting $PUSH_REMOTE_REF does not require code reviews."
+    echo "Deleting $PUSH_REMOTE_REF does not require a code review."
     exit 0
 fi
 
@@ -129,28 +129,14 @@ else
 fi
 
 echo ""
-echo "Running Codex C# code review..."
+echo "Running Codex code review..."
 
 codex review \
-    -c 'developer_instructions="Use the $dotnet-code-review skill. Review only C# and .NET changes."' \
+    -c 'developer_instructions="Use the $pr-review skill."' \
     --base "$REVIEW_BASE"
 
 if [ $? -ne 0 ]; then
-    echo "Codex C# review could not be completed. Push cancelled."
-    exit 1
-fi
-
-verify_push_source || exit 1
-
-echo ""
-echo "Running Codex JavaScript code review..."
-
-codex review \
-    -c 'developer_instructions="Use the $javascript-code-review skill. Review only JavaScript and Chrome Extension changes."' \
-    --base "$REVIEW_BASE"
-
-if [ $? -ne 0 ]; then
-    echo "Codex JavaScript review could not be completed. Push cancelled."
+    echo "Codex review could not be completed. Push cancelled."
     exit 1
 fi
 
@@ -158,7 +144,7 @@ verify_push_source || exit 1
 
 
 echo ""
-printf "Codex reviews finished. Continue with push? [y/N] "
+printf "Codex review finished. Continue with push? [y/N] "
 read answer </dev/tty
 
 case "$answer" in

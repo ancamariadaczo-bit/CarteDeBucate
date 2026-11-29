@@ -84,14 +84,15 @@ npm test
 ```
 
 After the tests pass, the hook checks whether Codex CLI is installed and logged
-in. When it is available, the hook runs a C# code review followed by a
-JavaScript code review for the commits that are about to be pushed. Both
-reviews use the same base selected from the exact local and remote refs supplied
-by Git.
+in. When it is available, the hook runs one code review with the `pr-review`
+skill for the commits that are about to be pushed. The skill checks the change
+against the rules in `.agents/rules` and uses the C# and JavaScript review
+skills for the code. The review uses the base selected from the exact local and
+remote refs supplied by Git.
 
-If Codex CLI is missing or logged out, the reviews are skipped and the push
-continues after the tests. If either review starts but cannot be completed, the
-push is cancelled. After both reviews succeed, the hook displays the findings
+If Codex CLI is missing or logged out, the review is skipped and the push
+continues after the tests. If the review starts but cannot be completed, the
+push is cancelled. After the review succeeds, the hook displays the findings
 and asks for explicit confirmation before continuing with the push.
 
 To prevent a review from covering different code than the push, the hook accepts
@@ -113,6 +114,14 @@ After a successful push, GitHub Actions builds the .NET projects and runs the C#
 
 Render is configured to deploy only after the CI checks pass.
 
+Each pull request also gets an automatic review from the workflow `PR review`.
+It runs the same `pr-review` skill with the Claude GitHub Action and posts the
+findings as comments. It runs once when the pull request is opened or leaves
+draft; adding the label `review-again` runs it again. The review never approves
+or merges. It needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN`, a Claude
+subscription token made with `claude setup-token` and set by a person in the
+repository settings.
+
 For more information, see the page [How to: test and deploy](https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/abdb14b3-d4ac-4b43-baa6-fe88f6360541) in Plane.
 
 ## Development workflow
@@ -126,7 +135,7 @@ git push
 ```
 
 The push automatically triggers the local tests. When Codex CLI is available and
-logged in, it also runs the C# and JavaScript code reviews and asks for
+logged in, it also runs the code review and asks for
 confirmation. A failed test, an incomplete review that was started, or a
 rejected confirmation cancels the push before the code is sent to GitHub.
 
