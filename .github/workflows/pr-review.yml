@@ -38,7 +38,21 @@ jobs:
         with:
           fetch-depth: 1
 
+      # One comment per pull request shows that a review is running, and
+      # later holds its brief. A failure here must not stop the review.
+      - name: Mark the review as running
+        id: status
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: .github/scripts/pr-review-comment.sh start
+
       - name: Review with Claude
+        id: review
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -56,20 +70,38 @@ jobs:
             - For repeats, read the review comments on the last few merged
               pull requests (`gh pr list --state merged --limit 5`, then
               `gh pr view <number> --comments`).
-            - If the pull request already has a comment starting with
-              `## PR review brief`, this is a later run: compare with it as
-              the skill says.
+            - If a comment on the pull request contains `## PR review brief`,
+              this is a later run: compare with that brief as the skill says.
+              The review comment may say that a review is running; that is
+              this run, and the brief below that line is the earlier one.
             - Post each new finding as an inline comment on its line, in the
               skill's format. A finding on a line the pull request did not
               change goes into the brief instead.
-            - Then post the reviewer brief from the skill as one summary
-              comment with `gh pr comment`.
+            - Do not post the brief as a comment. Return it, in Markdown and
+              starting with `## PR review brief`, as the `brief` field of your
+              structured output. The workflow puts it into the review comment.
             - Do not approve, request changes, push, or edit files.
           # Opus at medium effort. If the briefs come out thin, raise the
           # effort before changing the model.
           claude_args: |
             --model opus --effort medium
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"
+            --json-schema '{"type":"object","properties":{"brief":{"type":"string"}},"required":["brief"]}'
+
+      # Also after a failure, a timeout or a cancel, so the comment never
+      # stays on "running".
+      - name: Put the brief into the review comment
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          STARTED_AT: ${{ steps.status.outputs.started_at }}
+          OUTCOME: ${{ steps.review.outcome }}
+          STRUCTURED_OUTPUT: ${{ steps.review.outputs.structured_output }}
+        run: .github/scripts/pr-review-comment.sh finish
 
       # Take the label off, so adding it again starts the next review.
       - name: Remove the review-again label

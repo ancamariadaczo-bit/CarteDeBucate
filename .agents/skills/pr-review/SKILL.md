@@ -50,7 +50,7 @@ Steps:
    - *Unclear description*: one that does not say what changed, how it was verified and where to look hardest.
 3. **Bug pass only when needed.** Do not redo the line-by-line bug hunt of quick mode. Do one, with the language skills as in quick mode, only when the description does not say `Local review ran: yes`, because agents in the cloud push without the hook. A bug you notice in passing is always reported, whether or not the bug pass ran.
 4. **Audit the tests.** For each behaviour the pull request promises, say whether a test really proves it: a test that would fail if the behaviour broke, through the feature's door, not through private details. Name what is promised and not proven. A bug fix needs a test that fails before the fix. A coverage warning from the checks with neither new tests nor a reason in the description is a finding. The people who review do not read unit tests, so this audit is how they know.
-5. **Compare with the earlier run.** When this pull request already has a brief from an earlier run (a comment that starts with `## PR review brief`), read it and its line comments, then sort every finding into fixed, still open, or new. Do not post a still open finding on its line again; list it in the brief.
+5. **Compare with the earlier run.** When this pull request already has a brief from an earlier run (a comment that contains `## PR review brief`; on GitHub it sits below a line that says the current review is running), read it and its line comments, then sort every finding into fixed, still open, or new. Do not post a still open finding on its line again; list it in the brief.
 6. **Look for repeats.** Read the review comments on the last few merged pull requests. A finding that repeats one of them, or that appears in two or more places in this change with no rule covering it, gets a rule candidate line (see Output).
 
 ## Severity
@@ -92,7 +92,7 @@ Leave out the `Rule:` line when no rule applies. When a language skill's finding
 
 ### Reviewer brief, full mode
 
-In full mode each new finding goes on its line. A finding on a line the pull request did not change (for example an existing helper that the new code duplicates) cannot be posted there: put it in the brief instead. One summary comment carries the brief. It starts with the heading `## PR review brief`, so a later run can find it, and has these parts in this order:
+In full mode each new finding goes on its line. A finding on a line the pull request did not change (for example an existing helper that the new code duplicates) cannot be posted there: put it in the brief instead. The brief is one summary. On GitHub the review returns it as its result, and the workflow puts it into one comment per pull request, which shows that a review is running and is replaced by the new brief when it finishes. It starts with the heading `## PR review brief`, so a later run can find it, and has these parts in this order:
 
 1. **Verdict:** one line, `Ready for a person: yes`, `Ready for a person: yes, with notes`, or `Ready for a person: no`, with the reason in a few words when it is not a plain yes. `no` means at least one `P0` or `P1` finding, or a change that is not what the work item asks.
 2. **What changed:** two to four sentences in plain words, for someone who has not read the code.
