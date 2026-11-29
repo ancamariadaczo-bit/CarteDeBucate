@@ -504,3 +504,6 @@ appsettings.json
 bin/
 obj/
 .vscode/
+
+# Ports of this worktree, written by scripts/dev-setup.sh
+.dev-ports
