@@ -31,10 +31,23 @@ public sealed class DatabaseBackupServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateBackupAsync_WhenDatabaseIsMissing_ShouldThrowAndLeaveNoPartialFile()
+    public async Task CreateBackupAsync_WhenDatabaseIsMissing_ShouldThrow()
     {
         DatabaseBackupService service = CreateService(
             Path.Combine(_contentRoot, "missing.db"));
+
+        await Assert.ThrowsAsync<SqliteException>(
+            () => service.CreateBackupAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateBackupAsync_WhenCopyFails_ShouldThrowAndLeaveNoPartialFile()
+    {
+        // A file that is not a database opens, but fails once the copy starts,
+        // after the temporary backup file has been created.
+        string databasePath = Path.Combine(_contentRoot, "recipes.db");
+        File.WriteAllText(databasePath, new string('x', 4096));
+        DatabaseBackupService service = CreateService(databasePath);
 
         await Assert.ThrowsAsync<SqliteException>(
             () => service.CreateBackupAsync(CancellationToken.None));
