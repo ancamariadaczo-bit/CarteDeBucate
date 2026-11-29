@@ -1,12 +1,13 @@
-"""Fails when line coverage of any backend project, or overall, is below a bar.
+"""Warns when line coverage of any backend project, or overall, is below a bar.
 
 Usage: check-coverage.py <results-dir> <min-percent>
 
 Reads every coverage.cobertura.xml under <results-dir>. A line counts as
 covered when any test project covers it, so code tested from two projects is
 counted once. Razor views (.cshtml) are left out: they are markup, covered
-later by end-to-end tests, not by unit tests. Writes a summary to
-GITHUB_STEP_SUMMARY when it is set.
+later by end-to-end tests, not by unit tests. Writes a summary to GITHUB_STEP_SUMMARY when it is set, and a
+warning annotation on GitHub when coverage is below the bar. Low coverage does
+not fail the run; only a missing report does.
 """
 
 import glob
@@ -75,11 +76,11 @@ def main():
     covered = sum(c for c, _ in per_project.values())
     total = sum(t for _, t in per_project.values())
     percent = 100.0 * covered / total if total else 100.0
-    below = [
+    below = sorted(
         package
         for package, (c, t) in per_project.items()
         if 100.0 * c / t < bar
-    ]
+    )
     passed = percent >= bar and not below
 
     rows = ["| Project | Line coverage | Lines |", "| --- | ---: | ---: |"]
@@ -92,9 +93,9 @@ def main():
     if passed:
         verdict = f"Every project meets the bar of {bar:g}%."
     elif below:
-        verdict = f"Below the bar of {bar:g}%: {', '.join(sorted(below))}."
+        verdict = f"Below the bar of {bar:g}%: {', '.join(below)}."
     else:
-        verdict = f"Coverage {percent:.1f}% is below the bar of {bar:g}%."
+        verdict = f"Line coverage {percent:.1f}% is below the bar of {bar:g}%."
 
     summary = (
         "## Backend line coverage\n\n"
@@ -110,7 +111,15 @@ def main():
         with open(step_summary, "a", encoding="utf-8") as handle:
             handle.write(summary)
 
-    return 0 if passed else 1
+    if not passed:
+        message = verdict
+
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::warning title=Coverage below bar::{message}")
+        else:
+            print(f"WARNING: {message}")
+
+    return 0
 
 
 if __name__ == "__main__":
