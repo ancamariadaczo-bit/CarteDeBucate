@@ -1,0 +1,24 @@
+# Engineering principles
+
+How we write code in Carte de bucate. Agents write the code and people review every change, so these rules exist to make a change easy to review and hard to get wrong. Read them before writing code.
+
+This file is the same in every repository of the project. The original is in `CarteDeBucate`; change it there first, then copy it.
+
+## How we write code
+
+1. **Build only what the ticket asks.** No options, settings or hooks for a future that may not come. Unused flexibility is code someone must still read and maintain.
+2. **Choose the simplest thing that works.** If two designs do the job, take the one a newcomer understands faster. Clever code costs more in review than it saves in typing.
+3. **Repeat twice, extract on the third.** A shared helper made too early guesses wrong about what is really common. Three real uses show the true shape.
+4. **Hide a lot behind a small door.** Each feature exposes a few functions and keeps the rest private. Others can then change the inside without breaking anything.
+5. **Follow the structure that is there.** Put new code where similar code already lives, and name it the same way. A consistent codebase is one you can navigate by guessing.
+6. **Names say what, comments say why.** If a name needs a comment to be understood, fix the name. Comment only what the code cannot show: a reason, a trap, a link.
+7. **No new dependency unless the design names it.** Every package is code we did not review and must keep updated. The DTD is where that choice is made, by a person.
+8. **Delete, do not keep just in case.** Dead code and commented-out code mislead readers. Git remembers everything.
+9. **Stay inside the ticket.** Do not tidy or fix nearby code in the same pull request. Report what you noticed, so the reviewer reads one change, not three.
+10. **Fail loudly, at the edge.** Check input where it enters the system, then trust it inside. Never swallow an error silently, because a hidden failure is found by a user.
+11. **Tests prove behaviour, not lines.** Test what the code promises, through its door, so tests survive a rewrite of the inside. Every bug fix starts with a test that fails.
+12. **A pull request is small and explains itself.** One sub-item, one pull request. It says what changed, how it was verified, and where the reviewer should look hardest.
+
+## How the rules change
+
+When the same review comment comes up twice, the agent proposes a new rule or, better, an automatic check, as a small pull request. A person approves it. Agents never change the rules on their own.
