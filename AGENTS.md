@@ -106,6 +106,7 @@ Work items are in Plane, project CDB. They move through the columns from left to
 - Name the work item in the branch and in the pull request title. The title starts with the work item and continues with a short name a person can read, for example `CDB-49 Forgot password`. The branch follows the same idea, for example `cdb-49-forgot-password`.
 - Fill in the pull request template. Do not delete its checklist.
 - When the pull request is open, move the work item to In Review. When it is merged, move it to Done.
+- When the pull request is open, link it on the work item in two places: in the Links section, with the title `PR #N CDB-n Short name`, and as a line at the top of the description, `Pull request: <link>`. Plane on the free plan has no GitHub integration, so nothing links it for you.
 - An agent merges a pull request only when a person tells it to merge that pull request. Never enable auto-merge.
 - Do not change code outside the scope of the work item. Report what you noticed instead.
 
