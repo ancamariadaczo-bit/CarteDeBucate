@@ -507,3 +507,6 @@ obj/
 
 # Ports of this worktree, written by scripts/dev-setup.sh
 .dev-ports
+
+# Drafts of design documents before they go to Plane (see AGENTS.md)
+.drafts/
