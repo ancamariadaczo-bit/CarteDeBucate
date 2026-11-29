@@ -81,10 +81,9 @@ finish() {
 
   case "${OUTCOME:-}" in
     success) status="> ⚠️ **Review ended without a brief** on \`$COMMIT\` after $took. $RUN_LINK"$'\n'"> The run log says why. A pull request that changes the review workflow itself is not reviewed until the change is on \`main\`." ;;
-    cancelled) status="> ⏹️ **Review stopped** on \`$COMMIT\` after $took, because it was cancelled or ran out of time. $RUN_LINK" ;;
-    *) status="> ❌ **Review failed** on \`$COMMIT\` after $took. $RUN_LINK" ;;
+    cancelled) status="> ⏹️ **Review stopped** on \`$COMMIT\` after $took, because it was cancelled or ran out of time. $RUN_LINK"$'\n'"> Add the label \`review-again\` to try again." ;;
+    *) status="> ❌ **Review failed** on \`$COMMIT\` after $took. $RUN_LINK"$'\n'"> Add the label \`review-again\` to try again." ;;
   esac
-  status+=$'\n'"> Add the label \`review-again\` to try again."
   if [ -n "$brief" ]; then
     status+=" The brief below is from the previous review."
   fi
