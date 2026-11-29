@@ -18,6 +18,8 @@ jobs:
       github.event.pull_request.draft == false &&
       (github.event.action != 'labeled' || github.event.label.name == 'review-again')
     runs-on: ubuntu-latest
+    # A stuck run would otherwise use GitHub's default of six hours.
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write
