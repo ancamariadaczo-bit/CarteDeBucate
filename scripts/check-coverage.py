@@ -1,10 +1,12 @@
-"""Fails when line coverage across all test projects is below a bar.
+"""Fails when line coverage of any backend project, or overall, is below a bar.
 
 Usage: check-coverage.py <results-dir> <min-percent>
 
 Reads every coverage.cobertura.xml under <results-dir>. A line counts as
 covered when any test project covers it, so code tested from two projects is
-counted once. Writes a summary to GITHUB_STEP_SUMMARY when it is set.
+counted once. Razor views (.cshtml) are left out: they are markup, covered
+later by end-to-end tests, not by unit tests. Writes a summary to
+GITHUB_STEP_SUMMARY when it is set.
 """
 
 import glob
@@ -39,6 +41,9 @@ def collect_lines(results_dir):
             for cls in package.iter("class"):
                 file_name = resolve(sources, cls.get("filename"))
 
+                if file_name.endswith(".cshtml"):
+                    continue
+
                 for line in cls.iter("line"):
                     key = (file_name, line.get("number"))
                     hits = int(line.get("hits", "0"))
@@ -70,7 +75,12 @@ def main():
     covered = sum(c for c, _ in per_project.values())
     total = sum(t for _, t in per_project.values())
     percent = 100.0 * covered / total if total else 100.0
-    passed = percent >= bar
+    below = [
+        package
+        for package, (c, t) in per_project.items()
+        if 100.0 * c / t < bar
+    ]
+    passed = percent >= bar and not below
 
     rows = ["| Project | Line coverage | Lines |", "| --- | ---: | ---: |"]
 
@@ -79,11 +89,17 @@ def main():
         rows.append(f"| {package} | {100.0 * c / t:.1f}% | {c} / {t} |")
 
     rows.append(f"| **All** | **{percent:.1f}%** | {covered} / {total} |")
-    verdict = "meets" if passed else "is below"
+    if passed:
+        verdict = f"Every project meets the bar of {bar:g}%."
+    elif below:
+        verdict = f"Below the bar of {bar:g}%: {', '.join(sorted(below))}."
+    else:
+        verdict = f"Coverage {percent:.1f}% is below the bar of {bar:g}%."
+
     summary = (
         "## Backend line coverage\n\n"
         + "\n".join(rows)
-        + f"\n\nCoverage {percent:.1f}% {verdict} the bar of {bar:g}%.\n"
+        + f"\n\n{verdict}\n"
     )
 
     print(summary)

@@ -75,6 +75,26 @@ public class ResendEmailSenderTests
         Assert.DoesNotContain(providerDetails, exception.ToString());
     }
 
+    [Fact]
+    public void Constructor_WithoutSenderAddress_ShouldThrow()
+    {
+        Assert.Throws<ArgumentException>(() => new ResendEmailSender(
+            new RecordingResendEmailClient(),
+            new ResendOptions { FromAddress = " " }));
+    }
+
+    [Fact]
+    public void Constructor_WithZeroTimeout_ShouldThrow()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ResendEmailSender(
+            new RecordingResendEmailClient(),
+            new ResendOptions
+            {
+                FromAddress = "sender@example.com",
+                DeliveryTimeout = TimeSpan.Zero
+            }));
+    }
+
     private static ResendEmailSender CreateSender(
         IResendEmailClient client,
         TimeSpan? timeout = null)

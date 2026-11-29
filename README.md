@@ -80,8 +80,8 @@ every pull request:
 
 The script checks formatting and analyzers (`dotnet format --verify-no-changes`),
 builds with warnings treated as errors, runs all .NET tests with coverage and
-fails when line coverage across the test projects is below the bar set in the
-script.
+fails when line coverage of any backend project, or of all of them together, is
+below the bar set in the script. Razor views are not counted.
 
 It also runs the Recipe Clipper JavaScript tests:
 
