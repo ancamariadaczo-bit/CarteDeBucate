@@ -164,6 +164,24 @@ a person can decide whether it becomes a new rule or check.
 - Two runs on one pull request wait for each other. A run stops after 15
   minutes.
 
+### The review comment
+
+Each pull request has one review comment, posted by `github-actions`, that the
+workflow keeps up to date:
+
+- When a review starts, the top line says `Review running`, on which commit,
+  with a link to the run. The brief of the previous review stays below it
+  until the new one is ready, so the reviewer can compare with it.
+- When the review finishes, the top line says `Review finished`, with the
+  commit and how long it took, and the new brief replaces the old one.
+- When the review fails, is stopped or ends without a brief, the top line says
+  so and the previous brief stays. Adding the label `review-again` tries again.
+
+The comment keeps its place in the conversation, so after a later review it
+is found higher up, not at the bottom. The script that writes it is
+`.github/scripts/pr-review-comment.sh`. The findings on lines are posted by
+`claude` during the review.
+
 ### Setting up the GitHub review
 
 The workflow is `.github/workflows/pr-review.yml`. It needs the repository
