@@ -8,6 +8,10 @@
 
 CDB-
 
+## Scope from the work item
+
+<!-- Paste what the work item asks for and when it is done, from Plane. The automatic review cannot read Plane, so it checks scope against this block. -->
+
 ## Checklist
 
 - [ ] The work item was in Ready for dev before I started.
@@ -18,5 +22,7 @@ CDB-
 - [ ] If a part of the system was added, removed or rewired, the Architecture page in Plane is updated.
 
 ## How it was tested
+
+Local review ran: <!-- yes or no; who ran it (agent, or the Codex hook) and the result, for example: yes, Codex hook, 2 findings fixed -->
 
 <!-- Commands run and what was checked by hand. -->

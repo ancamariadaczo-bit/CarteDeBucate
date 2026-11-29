@@ -1,0 +1,108 @@
+---
+name: pr-review
+description: Review a change in Carte de bucate against the project's own rules in .agents/rules, with the language review skills in .agents/skills. Use for every code review in this project, by any agent. Quick mode before every push asks "is this code correct?"; full mode on a GitHub pull request asks "is this the right change, and is it ready for a person?".
+---
+
+# Pull request review
+
+Every change gets two reviews, and each asks its own question. Quick mode runs before every push and asks: is this code correct? Full mode runs on the pull request and asks: is this the right change, and is it ready for a person? The review only reads and reports. It never edits files, pushes, approves or merges. A person still reviews every pull request.
+
+Formatting, the build, tests and coverage belong to the automatic checks, not to either review. Do not report what a check already reports.
+
+This file is the same in every repository of the project. The original is in `CarteDeBucate`; change it there first, then copy it.
+
+The caller names the mode. When it does not, use quick mode before a push and full mode on a pull request.
+
+## Quick mode: before every push
+
+- **Question:** is this code correct?
+- **Reviewer:** the author's own agent. For a person, the `pre-push` hook runs it through Codex when Codex is installed and logged in. An agent without the hook runs it itself before it pushes.
+- **Scope:** only the commits being pushed. A base given by the caller wins; the hook passes one.
+- **Written for:** the author, who fixes the findings at once.
+
+Steps:
+
+1. **Run the checks**, unless the caller says they already ran: the `pre-push` hook runs them before it starts the review, so skip this step there. A backend change in `CarteDeBucate`: run `./scripts/check-backend.sh` (formatting and analyzers, a build where warnings fail, all tests, line coverage). A failure blocks the push. When it warns that line coverage is below the bar, add tests for the new code, or say in the pull request why not.
+2. **Load the language skills.** For each kind of changed file, load the matching skill from `.agents/skills/` and follow its review priorities and checks:
+   - C#, `.csproj`, Razor views, migrations, .NET tests: `dotnet-code-review`.
+   - JavaScript, the Chrome extension and its manifest, Vitest tests: `javascript-code-review`.
+   - When no skill matches a file type (for example TypeScript and React before a skill exists for them), review it for plain correctness and say so.
+3. **Hunt for defects.** Read the new commits, then the callers, contracts, configuration and tests needed to verify behaviour. Look for bugs, security holes, and behaviour the change promises that no test proves. Trace a realistic execution path before raising a finding, as the language skills describe.
+4. **Fix.** Fix the findings, or say in the pull request why one stays.
+5. **Leave one line.** Quick mode leaves no other record. Fill in the line `Local review ran:` in the pull request template, with who ran it (agent, or the Codex hook) and the result in a few words, for example `Local review ran: yes, Codex hook, 2 findings fixed`.
+
+## Full mode: on the pull request
+
+- **Question:** is this the right change, and is it ready for a person?
+- **Reviewer:** a fresh reviewer that did not write the code: the Claude GitHub Action, once per pull request and again when a person adds the label `review-again`.
+- **Scope:** the whole pull request, against the work item named in the title and the description, the rules, and the rest of the repository.
+- **Written for:** Attila and Anca, who review next. The output is a reviewer brief, not notes for the author.
+
+Steps:
+
+1. **Read the context.** The pull request's title, description and diff, and its `Scope from the work item` block: that is the ground truth for scope, because the reviewer cannot read Plane. Every file in `.agents/rules/`: `principles.md` always, and the area rules that exist here (`web.md`, `backend.md`). `AGENTS.md` for the process rules: the work item in the title and branch, staying in scope, no secrets.
+2. **Check that it is the right change.** Hunt for:
+   - *Scope creep*: changes the work item does not ask for (*Build only what the ticket asks*, *Stay inside the ticket*). Judge against the `Scope from the work item` block. When it is empty, judge against the description, flag only plainly unrelated changes, and add a `description` finding that the block is missing.
+   - *Wrong placement*: new code where similar code does not live (*Follow the structure that is there*), or a feature's inside used from outside its door (*Hide a lot behind a small door*).
+   - *Duplicates*: a new helper, type or component when one already exists in the repository. Search before you report.
+   - *Rule breaks*: any rule in `.agents/rules`, including area rules such as tokens, building blocks or translation keys in `web.md`. A new package, npm dependency, GitHub Action or other outside code is a finding unless the description or a linked design names it. Dead or commented-out code, errors caught and dropped.
+   - *Weak tests*: see the test audit below.
+   - *Unclear description*: one that does not say what changed, how it was verified and where to look hardest.
+3. **Bug pass only when needed.** Do not redo the line-by-line bug hunt of quick mode. Do one, with the language skills as in quick mode, only when the description does not say `Local review ran: yes`, because agents in the cloud push without the hook. A bug you notice in passing is always reported, whether or not the bug pass ran.
+4. **Audit the tests.** For each behaviour the pull request promises, say whether a test really proves it: a test that would fail if the behaviour broke, through the feature's door, not through private details. Name what is promised and not proven. A bug fix needs a test that fails before the fix. A coverage warning from the checks with neither new tests nor a reason in the description is a finding. The people who review do not read unit tests, so this audit is how they know.
+5. **Compare with the earlier run.** When this pull request already has a brief from an earlier run (a comment that starts with `## PR review brief`), read it and its line comments, then sort every finding into fixed, still open, or new. Do not post a still open finding on its line again; list it in the brief.
+6. **Look for repeats.** Read the review comments on the last few merged pull requests. A finding that repeats one of them, or that appears in two or more places in this change with no rule covering it, gets a rule candidate line (see Output).
+
+## Severity
+
+The same levels as the language skills:
+
+- `P0 - Critical`: immediate security compromise, widespread data loss, or a release-blocking failure.
+- `P1 - High`: a serious defect likely to affect normal use, or a broken security boundary.
+- `P2 - Medium`: a real defect triggered by a realistic but narrower condition.
+- `P3 - Low`: a limited-impact issue worth fixing; never for cosmetic style.
+
+A rule break takes its level from what it costs. Most are `P2` or `P3`. It is `P1` or higher when it hides a defect, for example a swallowed error on a save or a secret in the code.
+
+Do not report formatting, naming taste or refactoring preferences that no rule asks for. Do not report a rule break that the change did not introduce. If the evidence is incomplete, look further or leave the finding out. Prefer a few strong findings over many weak ones.
+
+## Output
+
+### Findings, both modes
+
+List findings ordered by severity. A finding from a language skill uses that skill's format. Any other finding uses this format:
+
+```text
+[P2 - Medium] Concise title
+Category: rule
+Confidence: high
+Location: path/to/file:line
+Rule: principles.md 10, Fail loudly, at the edge
+Problem: The concrete break and the path that triggers it.
+Why it matters: The cost to a reader, a user, the data or security.
+Suggested fix: The smallest safe correction.
+```
+
+Every finding, also one in a language skill's format, carries the `Category:` and `Confidence:` lines right under its title, so findings can be filtered and counted across pull requests:
+
+- `Category:` exactly one of `bug`, `security`, `scope`, `placement`, `duplicate`, `rule`, `test`, `description`. Pick the one that best names what is wrong; a rule break that is also a bug is `bug` with a `Rule:` line.
+- `Confidence:` `high` when you traced the path that triggers it, `medium` when the evidence is strong but one step rests on an assumption, which you name in `Problem:`. Do not report anything below medium.
+
+Leave out the `Rule:` line when no rule applies. When a language skill's finding also breaks a rule, add the `Rule:` line to it. Keep locations tight, on changed lines where possible. Do not combine unrelated findings. If there are no findings, say so plainly.
+
+### Reviewer brief, full mode
+
+In full mode each new finding goes on its line. A finding on a line the pull request did not change (for example an existing helper that the new code duplicates) cannot be posted there: put it in the brief instead. One summary comment carries the brief. It starts with the heading `## PR review brief`, so a later run can find it, and has these parts in this order:
+
+1. **Verdict:** one line, `Ready for a person: yes`, `Ready for a person: yes, with notes`, or `Ready for a person: no`, with the reason in a few words when it is not a plain yes. `no` means at least one `P0` or `P1` finding, or a change that is not what the work item asks.
+2. **What changed:** two to four sentences in plain words, for someone who has not read the code.
+3. **Where to look hardest:** the one to three places where a person's judgement matters most, and why.
+4. **Test audit:** each promised behaviour, and whether a test proves it.
+5. **Findings:** title, severity, category and confidence of each, or "No findings". On a later run, in three lists: fixed, still open, new. Findings on unchanged lines are written out here in full.
+6. **Rule candidates:** one line each, in exactly this form, so they can be searched across pull requests:
+   `Rule candidate: <the pattern> | seen in: <this PR's places and earlier PR numbers> | proposal: <a rule in one sentence, or better an automatic check>`
+7. **Limits:** one line naming the rules files and skills used, whether the bug pass ran, and anything that could not be checked.
+
+Do not change the rules yourself. A person decides on a rule candidate, and the change goes in as its own small pull request.
+
+When you are asked to review a change you wrote yourself in the same session, say so at the top of the review.
