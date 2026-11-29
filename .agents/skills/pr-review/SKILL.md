@@ -73,12 +73,19 @@ List findings ordered by severity. A finding from a language skill uses that ski
 
 ```text
 [P2 - Medium] Concise title
+Category: rule
+Confidence: high
 Location: path/to/file:line
 Rule: principles.md 10, Fail loudly, at the edge
 Problem: The concrete break and the path that triggers it.
 Why it matters: The cost to a reader, a user, the data or security.
 Suggested fix: The smallest safe correction.
 ```
+
+Every finding, also one in a language skill's format, carries the `Category:` and `Confidence:` lines right under its title, so findings can be filtered and counted across pull requests:
+
+- `Category:` exactly one of `bug`, `security`, `scope`, `placement`, `duplicate`, `rule`, `test`, `description`. Pick the one that best names what is wrong; a rule break that is also a bug is `bug` with a `Rule:` line.
+- `Confidence:` `high` when you traced the path that triggers it, `medium` when the evidence is strong but one step rests on an assumption, which you name in `Problem:`. Do not report anything below medium.
 
 Leave out the `Rule:` line when no rule applies. When a language skill's finding also breaks a rule, add the `Rule:` line to it. Keep locations tight, on changed lines where possible. Do not combine unrelated findings. If there are no findings, say so plainly.
 
@@ -89,7 +96,7 @@ In full mode the findings go on their lines, and one summary comment carries the
 1. **What changed:** two to four sentences in plain words, for someone who has not read the code.
 2. **Where to look hardest:** the one to three places where a person's judgement matters most, and why.
 3. **Test audit:** each promised behaviour, and whether a test proves it.
-4. **Findings:** titles and severity, or "No findings".
+4. **Findings:** title, severity, category and confidence of each, or "No findings".
 5. **Rule candidates:** one line each, in exactly this form, so they can be searched across pull requests:
    `Rule candidate: <the pattern> | seen in: <this PR's places and earlier PR numbers> | proposal: <a rule in one sentence, or better an automatic check>`
 6. **Limits:** one line naming the rules files and skills used, whether the bug pass ran, and anything that could not be checked.
