@@ -182,6 +182,31 @@ is found higher up, not at the bottom. The script that writes it is
 `.github/scripts/pr-review-comment.sh`. The findings on lines are posted by
 `claude` during the review.
 
+### Fixing the comments
+
+The `pr-fix` skill in `.agents/skills/pr-fix` handles the comments on a pull
+request: the brief and the line comments of the GitHub review, and the comments
+from people. Ask the agent to "fix the comments" on the pull request, or call
+the skill by name.
+
+1. The agent reads every open comment, checks it against the code and shows a
+   short table in the chat: priority, what the comment says, a proposed status
+   and what the fix implies.
+2. The person accepts the table or changes rows. Nothing is changed before
+   that.
+3. The agent fixes what was agreed, runs the quick review and pushes.
+4. The agent posts a comment `PR fix round N` on the pull request with a table
+   of what was fixed, rejected or deferred, and why, and leaves a short reply
+   on each line thread. It does not resolve threads, approve or merge.
+
+| Status | Meaning |
+| --- | --- |
+| `FIX` | Right, and worth fixing in this pull request |
+| `SKIP` | Right, but a nit or a rare edge case that is not worth it |
+| `DEFER` | Right, but outside the work item; becomes a new work item |
+| `NOT VALID` | Wrong, or the code already handles it |
+| `ASK` | The agent cannot decide without a person |
+
 ### Setting up the GitHub review
 
 The workflow is `.github/workflows/pr-review.yml`. It needs the repository

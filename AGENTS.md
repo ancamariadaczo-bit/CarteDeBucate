@@ -15,6 +15,7 @@ Skills. Load the `SKILL.md` when its case comes up:
 | Skill | When to use it | Path |
 | --- | --- | --- |
 | `pr-review` | Every code review: checks a change against `.agents/rules` and loads the language skills below | `.agents/skills/pr-review/SKILL.md` |
+| `pr-fix` | Handling the comments on a pull request: judges each one, agrees with the user what to fix, fixes it and records the decisions. Also when the user only says "fix the comments" | `.agents/skills/pr-fix/SKILL.md` |
 | `dotnet-code-review` | Reviewing C# and .NET changes | `.agents/skills/dotnet-code-review/SKILL.md` |
 | `javascript-code-review` | Reviewing JavaScript and Chrome Extension changes | `.agents/skills/javascript-code-review/SKILL.md` |
 
@@ -27,6 +28,7 @@ Skills. Load the `SKILL.md` when its case comes up:
 - Follow the workflow, severity levels and output format of the skills.
 - When the versioned `.githooks/pre-push` hook starts `codex review`, review exactly the base selected by that command.
 - On GitHub, the workflow `PR review` runs full mode on each pull request with the Claude GitHub Action (Opus, medium effort). It posts its findings on their lines, and keeps one review comment per pull request that shows a review is running and then holds the brief. It runs once when a pull request is opened or leaves draft; adding the label `review-again` runs it again. It needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN`, set by a person.
+- Use `$pr-fix` to handle the comments on a pull request, from the automatic review and from people. It shows a table with a proposed status for each comment (`FIX`, `SKIP`, `DEFER`, `NOT VALID`, `ASK`) and changes nothing until the user has answered. After the fixes it posts a comment on the pull request with what was fixed, rejected or deferred, and why.
 - The review never approves or merges. A person reviews every pull request.
 
 ## Where the documentation lives
