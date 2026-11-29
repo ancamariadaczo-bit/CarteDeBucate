@@ -140,6 +140,11 @@ the automatic checks, not to the reviews.
 | Hunts for | Bugs, security holes, behaviour no test proves | Scope creep, wrong placement, duplicated helpers, rule breaks, weak tests, an unclear description |
 | Leaves | The line `Local review ran:` in the pull request description | Comments on the lines and a brief for the human reviewer: what changed, where to look hardest, a test audit, findings and rule candidates |
 
+The brief starts with a verdict, `Ready for a person: yes`, `yes, with notes`
+or `no`. The reviewer cannot read Plane, so it checks scope against the block
+`Scope from the work item` in the pull request description, which the author
+fills in from the work item.
+
 Every finding has a priority (P0 to P3), a category (bug, security, scope,
 placement, duplicate, rule, test, description) and a confidence (high or
 medium). A finding that repeats gets a line starting with `Rule candidate:`, so
@@ -150,13 +155,14 @@ a person can decide whether it becomes a new rule or check.
 - Once, when a pull request is opened, reopened or leaves draft. Drafts and
   pull requests from forks are skipped.
 - Again when a person adds the label `review-again`. This reviews the pull
-  request as it is now, including new commits. If the label is already on the
-  pull request, remove it and add it again: the review starts only when the
-  label is added. The label is created once per repository under Issues,
-  Labels, New label.
+  request as it is now, including new commits, and sorts the findings into
+  fixed, still open and new. The run takes the label off when it ends, so
+  adding it again starts the next review. The label is created once per
+  repository under Issues, Labels, New label.
 - New pushes alone do not start a review, to save usage. "Re-run jobs" in the
   Actions tab is no substitute: it reviews the commit of the first run again.
-- A run stops after 15 minutes.
+- Two runs on one pull request wait for each other. A run stops after 15
+  minutes.
 
 ### Setting up the GitHub review
 

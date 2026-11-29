@@ -132,7 +132,7 @@ echo ""
 echo "Running Codex code review..."
 
 codex review \
-    -c 'developer_instructions="Use the $pr-review skill in quick mode."' \
+    -c 'developer_instructions="Use the $pr-review skill in quick mode. The hook already ran the checks, so skip that step."' \
     --base "$REVIEW_BASE"
 
 if [ $? -ne 0 ]; then

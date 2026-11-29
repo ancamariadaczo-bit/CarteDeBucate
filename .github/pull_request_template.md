@@ -8,6 +8,10 @@
 
 CDB-
 
+## Scope from the work item
+
+<!-- Paste what the work item asks for and when it is done, from Plane. The automatic review cannot read Plane, so it checks scope against this block. -->
+
 ## Checklist
 
 - [ ] The work item was in Ready for dev before I started.
