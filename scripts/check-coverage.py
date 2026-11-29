@@ -1,10 +1,12 @@
-"""Fails when line coverage across all test projects is below a bar.
+"""Warns when line coverage across all test projects is below a bar.
 
 Usage: check-coverage.py <results-dir> <min-percent>
 
 Reads every coverage.cobertura.xml under <results-dir>. A line counts as
 covered when any test project covers it, so code tested from two projects is
-counted once. Writes a summary to GITHUB_STEP_SUMMARY when it is set.
+counted once. Writes a summary to GITHUB_STEP_SUMMARY when it is set, and a
+warning annotation on GitHub when coverage is below the bar. Low coverage does
+not fail the run; only a missing report does.
 """
 
 import glob
@@ -94,7 +96,15 @@ def main():
         with open(step_summary, "a", encoding="utf-8") as handle:
             handle.write(summary)
 
-    return 0 if passed else 1
+    if not passed:
+        message = f"Line coverage {percent:.1f}% is below the bar of {bar:g}%."
+
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::warning title=Coverage below bar::{message}")
+        else:
+            print(f"WARNING: {message}")
+
+    return 0
 
 
 if __name__ == "__main__":

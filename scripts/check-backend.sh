@@ -1,12 +1,14 @@
 #!/bin/sh
 
 # Runs the same backend checks as the pull request workflow:
-# formatting and analyzers, a build where warnings fail, every test, and the
-# line coverage bar. Run it from anywhere in the repository.
+# formatting and analyzers, a build where warnings fail, and every test. It
+# also reports line coverage and warns, without failing, when it is below the
+# bar. Run it from anywhere in the repository.
 
 set -eu
 
-# The coverage bar in percent. Raise it as tests are added, until it is 90.
+# The coverage bar in percent. Below it the checks warn but do not fail.
+# Raise it as tests are added, until it is 90.
 MIN_LINE_COVERAGE=80
 
 REPO_ROOT=$(git rev-parse --show-toplevel)

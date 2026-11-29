@@ -79,9 +79,9 @@ every pull request:
 ```
 
 The script checks formatting and analyzers (`dotnet format --verify-no-changes`),
-builds with warnings treated as errors, runs all .NET tests with coverage and
-fails when line coverage across the test projects is below the bar set in the
-script.
+builds with warnings treated as errors and runs all .NET tests with coverage.
+When line coverage across the test projects is below the bar set in the script,
+it shows a warning but does not fail.
 
 It also runs the Recipe Clipper JavaScript tests:
 
