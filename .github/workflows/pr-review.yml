@@ -75,8 +75,9 @@ jobs:
               The review comment may say that a review is running; that is
               this run, and the brief below that line is the earlier one.
             - Post each new finding as an inline comment on its line, in the
-              skill's format. A finding on a line the pull request did not
-              change goes into the brief instead.
+              skill's line comment form: a short part for people and the full
+              finding folded under "Details for agents". A finding on a line
+              the pull request did not change goes into the brief instead.
             - Do not post the brief as a comment. Return it, in Markdown and
               starting with `## PR review brief`, as the `brief` field of your
               structured output. The workflow puts it into the review comment.

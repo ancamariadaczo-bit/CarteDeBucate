@@ -88,20 +88,55 @@ Every finding, also one in a language skill's format, carries the `Category:` an
 - `Category:` exactly one of `bug`, `security`, `scope`, `placement`, `duplicate`, `rule`, `test`, `description`. Pick the one that best names what is wrong; a rule break that is also a bug is `bug` with a `Rule:` line.
 - `Confidence:` `high` when you traced the path that triggers it, `medium` when the evidence is strong but one step rests on an assumption, which you name in `Problem:`. Do not report anything below medium.
 
-Leave out the `Rule:` line when no rule applies. When a language skill's finding also breaks a rule, add the `Rule:` line to it. Keep locations tight, on changed lines where possible. Do not combine unrelated findings. If there are no findings, say so plainly.
+Leave out the `Rule:` line when no rule applies. When a language skill's finding also breaks a rule, add the `Rule:` line to it. Keep locations tight, on changed lines where possible. Do not combine unrelated findings. If there are no findings, say so plainly. This is the full format: quick mode uses it as it is, and full mode wraps it as described below.
 
-### Reviewer brief, full mode
+### Full mode on GitHub: short for people, complete for agents
 
-In full mode each new finding goes on its line. A finding on a line the pull request did not change (for example an existing helper that the new code duplicates) cannot be posted there: put it in the brief instead. The brief is one summary. On GitHub the review returns it as its result, and the workflow puts it into one comment per pull request, which shows that a review is running and is replaced by the new brief when it finishes. It starts with the heading `## PR review brief`, so a later run can find it, and has these parts in this order:
+Attila and Anca skim the review; an agent that fixes the findings reads all of it. So every full-mode output has a short part a person reads, and a folded part with the full detail. Fold with a GitHub `<details>` block, with a blank line after `<summary>` and before `</details>` so the Markdown inside renders. Keep the labels below exactly as written, because other skills parse them.
 
-1. **Verdict:** one line, `Ready for a person: yes`, `Ready for a person: yes, with notes`, or `Ready for a person: no`, with the reason in a few words when it is not a plain yes. `no` means at least one `P0` or `P1` finding, or a change that is not what the work item asks.
-2. **What changed:** two to four sentences in plain words, for someone who has not read the code.
-3. **Where to look hardest:** the one to three places where a person's judgement matters most, and why.
-4. **Test audit:** each promised behaviour, and whether a test proves it.
-5. **Findings:** title, severity, category and confidence of each, or "No findings". On a later run, in three lists: fixed, still open, new. Findings on unchanged lines are written out here in full.
-6. **Rule candidates:** one line each, in exactly this form, so they can be searched across pull requests:
+In the short part: plain sentences, one line per item, no section that has nothing to say. Leave out "No scope creep", "No rule candidates", the usual limits and every proven behaviour. Those go in the folded part.
+
+#### Line comments
+
+Each new finding goes on its line, in this form:
+
+```text
+**[P2 - Medium] Concise title**
+One or two sentences: what is wrong and when it happens. Fix: the smallest safe correction.
+
+<details><summary>Details for agents</summary>
+
+[P2 - Medium] Concise title
+Category: rule
+Confidence: high
+Location: path/to/file:line
+Rule: principles.md 10, Fail loudly, at the edge
+Problem: ...
+Why it matters: ...
+Suggested fix: ...
+
+</details>
+```
+
+A finding on a line the pull request did not change (for example an existing helper that the new code duplicates) cannot be posted on its line: it goes in the brief instead.
+
+#### The brief
+
+The brief is one summary. On GitHub the review returns it as its result, and the workflow puts it into one comment per pull request, which shows that a review is running and is replaced by the new brief when it finishes. It starts with the heading `## PR review brief`, so a later run can find it, and has these parts in this order. The short part should fit on one screen.
+
+1. **Verdict and summary:** one paragraph. First `**Ready for a person: yes.**`, `**Ready for a person: yes, with notes.**` or `**Ready for a person: no.**`, then what changed in one or two plain sentences, for someone who has not read the code. `no` means at least one `P0` or `P1` finding, or a change that is not what the work item asks.
+2. **Look at:** one to three bullets, each `` `path:line`: `` and one sentence on why a person's judgement matters there. Leave out the section when nothing needs a person's judgement.
+3. **Not proven by tests:** one line listing the promised behaviours that no test proves, or `Every promised behaviour has a test.`
+4. **Findings:** one bullet per finding, `[P2 - Medium] Concise title. See path:line`, or `No findings.` On a later run, three short lists under `Fixed`, `Still open` and `New`; leave out an empty list.
+5. **Rule candidates:** only when there is one, one line each, in exactly this form, so they can be searched across pull requests:
    `Rule candidate: <the pattern> | seen in: <this PR's places and earlier PR numbers> | proposal: <a rule in one sentence, or better an automatic check>`
-7. **Limits:** one line naming the rules files and skills used, whether the bug pass ran, and anything that could not be checked.
+6. **Details for agents:** one folded block, `<details><summary>Details for agents</summary>`, holding everything an agent needs to fix the findings without asking:
+   - `### Findings in full`: every finding, also those posted on lines, in the full format above with all its lines. On a later run, mark each `Status: fixed`, `Status: still open` or `Status: new` on the line under its title.
+   - `### Test audit`: each promised behaviour, whether a test proves it, and which test.
+   - `### Checks with nothing found`: scope, placement and duplicates, in a line each, saying what was compared.
+   - `### Limits`: the rules files and skills used, whether the bug pass ran and why, and anything that could not be checked.
+
+The short part never says anything the folded part contradicts. A person who reads only the short part must still know whether the pull request is ready and where to look.
 
 Do not change the rules yourself. A person decides on a rule candidate, and the change goes in as its own small pull request.
 
