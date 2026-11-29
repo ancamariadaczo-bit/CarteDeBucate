@@ -1,11 +1,30 @@
 # Repository instructions
 
+## Rules and skills
+
+The rules and skills for every agent live in `.agents/`. If your tool does not load them by itself, open the files listed here.
+
+Rules. Read these before writing code:
+
+| File | What it holds |
+| --- | --- |
+| `.agents/rules/principles.md` | The engineering principles: how we write code. The same file in every repository of the project. |
+
+Skills. Load the `SKILL.md` when its case comes up:
+
+| Skill | When to use it | Path |
+| --- | --- | --- |
+| `dotnet-code-review` | Reviewing C# and .NET changes | `.agents/skills/dotnet-code-review/SKILL.md` |
+| `javascript-code-review` | Reviewing JavaScript and Chrome Extension changes | `.agents/skills/javascript-code-review/SKILL.md` |
+
+- `.claude/skills` is a symbolic link to `.agents/skills`, because Claude Code looks for skills only there. Add a skill in `.agents/skills`, never through the link, and add a row to the table above.
+- When a skill or rules file is added, moved or removed, update these tables in the same pull request.
+
 ## Code reviews
 
 - Use `$dotnet-code-review` for C# and .NET code reviews in this repository.
-- Load it from `.codex/skills/dotnet-code-review/SKILL.md` and follow its workflow, severity levels, and output format.
 - Use `$javascript-code-review` for JavaScript and Chrome Extension code reviews in this repository.
-- Load it from `.codex/skills/javascript-code-review/SKILL.md` and follow its workflow, severity levels, and output format.
+- Follow the workflow, severity levels and output format of the skill.
 - When the versioned `.githooks/pre-push` hook starts either `codex review`, review exactly the base selected by that command.
 
 ## Where the documentation lives
