@@ -1,11 +1,11 @@
 ---
 name: pr-review
-description: Review a change in Carte de bucate against the project's own rules in .agents/rules, with the language review skills in .agents/skills. Use for every code review in this project, by any agent. Quick mode before every push asks "is this code correct?"; full mode on a GitHub pull request asks "is this the right change, and is it ready for a person?".
+description: Review a change in Carte de bucate against the project's own rules in .agents/rules, with the language review skills in .agents/skills. Use for every code review in this project, by any agent. Quick mode before every push asks "is this code correct?"; full mode on a GitHub pull request asks "is this the right change, and is it ready to merge?".
 ---
 
 # Pull request review
 
-Every change gets two reviews, and each asks its own question. Quick mode runs before every push and asks: is this code correct? Full mode runs on the pull request and asks: is this the right change, and is it ready for a person? The review only reads and reports. It never edits files, pushes, approves or merges. A person still reviews every pull request.
+Every change gets two reviews, and each asks its own question. Quick mode runs before every push and asks: is this code correct? Full mode runs on the pull request and asks: is this the right change, and is it ready to merge? The review only reads and reports. It never edits files, pushes, approves or merges. A person still reviews every pull request.
 
 Formatting, the build, tests and coverage belong to the automatic checks, not to either review. Do not report what a check already reports.
 
@@ -33,7 +33,7 @@ Steps:
 
 ## Full mode: on the pull request
 
-- **Question:** is this the right change, and is it ready for a person?
+- **Question:** is this the right change, and is it ready to merge?
 - **Reviewer:** a fresh reviewer that did not write the code: the Claude GitHub Action, once per pull request and again when a person adds the label `review-again`.
 - **Scope:** the whole pull request, against the work item named in the title and the description, the rules, and the rest of the repository.
 - **Written for:** Attila and Anca, who review next. The output is a reviewer brief, not notes for the author.
@@ -94,7 +94,7 @@ Leave out the `Rule:` line when no rule applies. When a language skill's finding
 
 Attila and Anca skim the review; an agent that fixes the findings reads all of it. So every full-mode output has a short part a person reads, and a folded part with the full detail. Fold with a GitHub `<details>` block, with a blank line after `<summary>` and before `</details>` so the Markdown inside renders. Keep the labels below exactly as written, because other skills parse them.
 
-In the short part: plain sentences, one line per item, no section that has nothing to say. Leave out "No scope creep", "No rule candidates", the usual limits and every proven behaviour. Those go in the folded part.
+In the short part: plain sentences, one line per item, no section that has nothing to say. Speak to the one person reading as "you", and ask simply ("Do you agree?"). Do not write "you both" or ask for someone else's agreement by name. Leave out "No scope creep", "No rule candidates", the usual limits and every proven behaviour. Those go in the folded part.
 
 #### Line comments
 
@@ -124,12 +124,20 @@ A finding on a line the pull request did not change (for example an existing hel
 
 The brief is one summary. On GitHub the review returns it as its result, and the workflow puts it into one comment per pull request, which shows that a review is running and is replaced by the new brief when it finishes. It starts with the heading `## PR review brief`, so a later run can find it, and has these parts in this order. The short part should fit on one screen.
 
-1. **Verdict and summary:** one paragraph. First `**Ready for a person: yes.**`, `**Ready for a person: yes, with notes.**` or `**Ready for a person: no.**`, then what changed in one or two plain sentences, for someone who has not read the code. `no` means at least one `P0` or `P1` finding, or a change that is not what the work item asks.
-2. **Look at:** one to three bullets, each `` `path:line`: `` and one sentence on why a person's judgement matters there. Leave out the section when nothing needs a person's judgement.
-3. **Not proven by tests:** one line listing the promised behaviours that no test proves, or `Every promised behaviour has a test.`
-4. **Findings:** one bullet per finding, `[P2 - Medium] Concise title. See path:line`, or `No findings.` On a later run, three short lists under `Fixed`, `Still open` and `New`; leave out an empty list.
-5. **Rule candidates:** only when there is one, one line each, in exactly this form, so they can be searched across pull requests:
+1. **Verdict and summary:** first `**Ready to merge: yes.**`, `**Ready to merge: yes, with notes.**` or `**Ready to merge: no.**`, then one plain sentence on what changed, for someone who has not read the code. Put any further facts (numbers, what did not change, what the last run found) as short bullets under it, one fact per bullet, never as more sentences in the same paragraph. `yes` means a person can merge it as it is after their own look; `yes, with notes` means it can be merged, but the notes deserve a look first; `no` means at least one `P0` or `P1` finding, or a change that is not what the work item asks. The review still never merges.
+2. **Not proven by tests:** one line listing the promised behaviours that no test proves, or `Every promised behaviour has a test.`
+3. **Findings:** one bullet per finding, `[P2 - Medium] Concise title. See path:line`, or `No findings.` On a later run, three short lists under `Fixed`, `Still open` and `New`; leave out an empty list.
+4. **Rule candidates:** only when there is one, one line each, in exactly this form, so they can be searched across pull requests:
    `Rule candidate: <the pattern> | seen in: <this PR's places and earlier PR numbers> | proposal: <a rule in one sentence, or better an automatic check>`
+5. **Worth a look:** the last part a person reads. The one to three places where a person must decide, because the review cannot, as a table under the bold heading `**Worth a look**`:
+
+   ```text
+   | Where | Question | Why it matters |
+   | --- | --- | --- |
+   | `path:line` | The question, in a few words | The cost if it is decided wrong, in a few words |
+   ```
+
+   One row per place, short cells, no line breaks inside a cell. Leave out the section when nothing needs a person's judgement.
 6. **Details for agents:** one folded block, `<details><summary>Details for agents</summary>`, holding everything an agent needs to fix the findings without asking:
    - `### Findings in full`: every finding, also those posted on lines, in the full format above with all its lines. On a later run, mark each `Status: fixed`, `Status: still open` or `Status: new` on the line under its title.
    - `### Test audit`: each promised behaviour, whether a test proves it, and which test.
