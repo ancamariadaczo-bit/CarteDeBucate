@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review a change in Carte de bucate (working tree, branch, commit range or pull request) against the project's own rules in .agents/rules, using the language review skills in .agents/skills for the code itself. Use for every code review in this project, by any agent, locally before push and on GitHub pull requests.
+description: Review a change in Carte de bucate (working tree, branch, commit range or pull request) against the project's own rules in .agents/rules, using the language review skills in .agents/skills for the code itself. Use for every code review in this project, by any agent, locally before push and on GitHub pull requests, and before pushing a change to run the repository's checks.
 ---
 
 # Pull request review
@@ -8,6 +8,15 @@ description: Review a change in Carte de bucate (working tree, branch, commit ra
 One review for every change, whoever wrote it. It checks two things: that the code works (with the language skills already in `.agents/skills`) and that it follows our rules (with the files in `.agents/rules`). The review only reads and reports. It never edits files, pushes, approves or merges. A person still reviews every pull request.
 
 This file is the same in every repository of the project. The original is in `CarteDeBucate`; change it there first, then copy it.
+
+## Before you push
+
+The author's agent runs the repository's checks before every push, and fixes what they find before asking for a review:
+
+- **Backend change in `CarteDeBucate`:** run `./scripts/check-backend.sh`. It runs the same checks as the pull request workflow: formatting and analyzers, a build where warnings fail, all tests, and line coverage. A failure blocks the push. When it warns that line coverage is below the bar, add tests for the new code, or say in the pull request why not.
+- Say in the pull request's "How it was tested" which checks ran and what they reported.
+
+A reviewer treats a missing check run, or an unanswered coverage warning, as a finding under *Tests prove behaviour* or *A pull request is small and explains itself*.
 
 ## Workflow
 
