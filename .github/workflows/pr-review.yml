@@ -38,21 +38,22 @@ jobs:
             PR NUMBER: ${{ github.event.pull_request.number }}
             BASE: ${{ github.event.pull_request.base.ref }}
 
-            Review this pull request with the pr-review skill in full mode. Read
-            .agents/skills/pr-review/SKILL.md and follow it, including the
-            rules files and language skills it points to.
+            Review this pull request with the pr-review skill in full mode.
+            Read .agents/skills/pr-review/SKILL.md and follow it, including
+            the rules files and language skills it points to.
 
             - Get the change with `gh pr diff` and the title and description
               with `gh pr view`.
-            - To spot repeating findings, read the review comments on the
-              last few merged pull requests (`gh pr list --state merged
-              --limit 5`, then `gh pr view <number> --comments`).
+            - For repeats, read the review comments on the last few merged
+              pull requests (`gh pr list --state merged --limit 5`, then
+              `gh pr view <number> --comments`).
             - Post each finding as an inline comment on its line, in the
               skill's format.
-            - Then post one summary comment with `gh pr comment`: the
-              findings by title and severity, any rule candidate, and the
-              line naming the rules files and skills used. Say plainly when
-              there are no findings.
+            - Then post the reviewer brief from the skill as one summary
+              comment with `gh pr comment`.
             - Do not approve, request changes, push, or edit files.
+          # Opus at medium effort. If the briefs come out thin, raise the
+          # effort before changing the model.
           claude_args: |
+            --model opus --effort medium
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"

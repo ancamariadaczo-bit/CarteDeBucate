@@ -115,12 +115,13 @@ After a successful push, GitHub Actions builds the .NET projects and runs the C#
 Render is configured to deploy only after the CI checks pass.
 
 Each pull request also gets an automatic review from the workflow `PR review`.
-It runs the same `pr-review` skill with the Claude GitHub Action and posts the
-findings as comments. It runs once when the pull request is opened or leaves
-draft; adding the label `review-again` runs it again. The review never approves
-or merges. It needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN`, a Claude
-subscription token made with `claude setup-token` and set by a person in the
-repository settings.
+It runs the `pr-review` skill in full mode with the Claude GitHub Action (Opus,
+medium effort): a fresh reviewer checks scope, placement, duplicates, the rules
+and the tests, and posts a brief for the human reviewer. It runs once when the
+pull request is opened or leaves draft; adding the label `review-again` runs it
+again. The review never approves or merges. It needs the repository secret
+`CLAUDE_CODE_OAUTH_TOKEN`, a Claude subscription token made with
+`claude setup-token` and set by a person in the repository settings.
 
 For more information, see the page [How to: test and deploy](https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/abdb14b3-d4ac-4b43-baa6-fe88f6360541) in Plane.
 
