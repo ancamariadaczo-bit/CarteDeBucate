@@ -60,12 +60,12 @@ if [ "$PUSH_LOCAL_OID" != "$ZERO_OID" ] && [ "$PUSH_REMOTE_OID" != "$ZERO_OID" ]
     fi
 fi
 
-echo "Running C# tests..."
+echo "Running backend checks..."
 
-dotnet test
+"$REPO_ROOT/scripts/check-backend.sh"
 
 if [ $? -ne 0 ]; then
-    echo "C# tests failed. Push cancelled."
+    echo "Backend checks failed. Push cancelled."
     exit 1
 fi
 

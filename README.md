@@ -71,11 +71,17 @@ GitHub after the code is uploaded.
 
 ### Before push
 
-A local Git `pre-push` hook runs the .NET tests:
+A local Git `pre-push` hook runs the backend checks, the same ones that run on
+every pull request:
 
 ```bash
-dotnet test
+./scripts/check-backend.sh
 ```
+
+The script checks formatting and analyzers (`dotnet format --verify-no-changes`),
+builds with warnings treated as errors and runs all .NET tests with coverage.
+When line coverage across the test projects is below the bar set in the script,
+it shows a warning but does not fail.
 
 It also runs the Recipe Clipper JavaScript tests:
 
@@ -110,7 +116,7 @@ activate the versioned hooks once with:
 
 ### GitHub Actions
 
-After a successful push, GitHub Actions builds the .NET projects and runs the C# and JavaScript tests again in a clean environment.
+After a successful push, GitHub Actions runs the backend checks and the JavaScript tests again in a clean environment. The coverage table is shown in the run summary.
 
 Render is configured to deploy only after the CI checks pass.
 
