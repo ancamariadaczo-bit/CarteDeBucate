@@ -84,7 +84,7 @@ npm test
 ```
 
 After the tests pass, the hook checks whether Codex CLI is installed and logged
-in. When it is available, the hook runs one code review with the `pr-review`
+in. When it is available, the hook runs a quick review with the `pr-review`
 skill for the commits that are about to be pushed. The skill checks the change
 against the rules in `.agents/rules` and uses the C# and JavaScript review
 skills for the code. The review uses the base selected from the exact local and

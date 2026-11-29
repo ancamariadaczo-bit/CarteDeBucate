@@ -132,7 +132,7 @@ echo ""
 echo "Running Codex code review..."
 
 codex review \
-    -c 'developer_instructions="Use the $pr-review skill."' \
+    -c 'developer_instructions="Use the $pr-review skill in quick mode."' \
     --base "$REVIEW_BASE"
 
 if [ $? -ne 0 ]; then

@@ -23,7 +23,7 @@ Skills. Load the `SKILL.md` when its case comes up:
 
 ## Code reviews
 
-- Use `$pr-review` for every code review in this repository. It checks the change against `.agents/rules` and loads `$dotnet-code-review` for C# and .NET and `$javascript-code-review` for JavaScript and the Chrome Extension.
+- Use `$pr-review` for every code review in this repository: quick mode before every push (the checks and a review of the new commits, by the author), full mode on the pull request (the independent review on GitHub). It checks the change against `.agents/rules` and loads `$dotnet-code-review` for C# and .NET and `$javascript-code-review` for JavaScript and the Chrome Extension.
 - Follow the workflow, severity levels and output format of the skills.
 - When the versioned `.githooks/pre-push` hook starts `codex review`, review exactly the base selected by that command.
 - On GitHub, the workflow `PR review` runs the same skill on each pull request with the Claude GitHub Action and posts its findings as comments. It runs once when a pull request is opened or leaves draft; adding the label `review-again` runs it again. It needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN`, set by a person.

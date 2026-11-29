@@ -38,7 +38,7 @@ jobs:
             PR NUMBER: ${{ github.event.pull_request.number }}
             BASE: ${{ github.event.pull_request.base.ref }}
 
-            Review this pull request with the pr-review skill. Read
+            Review this pull request with the pr-review skill in full mode. Read
             .agents/skills/pr-review/SKILL.md and follow it, including the
             rules files and language skills it points to.
 
