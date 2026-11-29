@@ -9,6 +9,7 @@ Rules. Read these before writing code:
 | File | What it holds |
 | --- | --- |
 | `.agents/rules/principles.md` | The engineering principles: how we write code. The same file in every repository of the project. |
+| `.agents/rules/backend.md` | The backend rules: where .NET code goes, errors, security and tests, as the backend is built today. |
 
 Skills. Load the `SKILL.md` when its case comes up:
 
