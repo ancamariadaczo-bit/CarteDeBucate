@@ -94,7 +94,7 @@ Leave out the `Rule:` line when no rule applies. When a language skill's finding
 
 Attila and Anca skim the review; an agent that fixes the findings reads all of it. So every full-mode output has a short part a person reads, and a folded part with the full detail. Fold with a GitHub `<details>` block, with a blank line after `<summary>` and before `</details>` so the Markdown inside renders. Keep the labels below exactly as written, because other skills parse them.
 
-In the short part: plain sentences, one line per item, no section that has nothing to say. Leave out "No scope creep", "No rule candidates", the usual limits and every proven behaviour. Those go in the folded part.
+In the short part: plain sentences, one line per item, no section that has nothing to say. Speak to the one person reading as "you", and ask simply ("Do you agree?"). Do not write "you both" or ask for someone else's agreement by name. Leave out "No scope creep", "No rule candidates", the usual limits and every proven behaviour. Those go in the folded part.
 
 #### Line comments
 
