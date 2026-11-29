@@ -138,7 +138,7 @@ the automatic checks, not to the reviews.
 | Who runs it | The author's agent, or the `pre-push` hook through Codex | The Claude GitHub Action (Opus, medium effort), a reviewer that did not write the code |
 | Looks at | Only the new commits | The whole pull request, the work item, the rules and the rest of the repository |
 | Hunts for | Bugs, security holes, behaviour no test proves | Scope creep, wrong placement, duplicated helpers, rule breaks, weak tests, an unclear description |
-| Leaves | The line `Local review ran:` in the pull request description | Comments on the lines and a short brief for the human reviewer: verdict, what changed, a table of what needs your judgement, what tests do not prove, findings. The full detail is folded away for agents |
+| Leaves | The line `Local review ran:` in the pull request description | Comments on the lines and a short brief for the human reviewer: verdict, what changed, what tests do not prove, findings, and a table of what is worth a look. The full detail is folded away for agents |
 
 The brief starts with a verdict, `Ready to merge: yes`, `yes, with notes`
 or `no`. The reviewer cannot read Plane, so it checks scope against the block

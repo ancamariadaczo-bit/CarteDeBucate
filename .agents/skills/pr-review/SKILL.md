@@ -124,20 +124,20 @@ A finding on a line the pull request did not change (for example an existing hel
 
 The brief is one summary. On GitHub the review returns it as its result, and the workflow puts it into one comment per pull request, which shows that a review is running and is replaced by the new brief when it finishes. It starts with the heading `## PR review brief`, so a later run can find it, and has these parts in this order. The short part should fit on one screen.
 
-1. **Verdict and summary:** one paragraph. First `**Ready to merge: yes.**`, `**Ready to merge: yes, with notes.**` or `**Ready to merge: no.**`, then what changed in one or two plain sentences, for someone who has not read the code. `yes` means a person can merge it as it is after their own look; `yes, with notes` means it can be merged, but the notes deserve a look first; `no` means at least one `P0` or `P1` finding, or a change that is not what the work item asks. The review still never merges.
-2. **Needs your judgement:** the one to three places where a person must decide, because the review cannot, as a table under the bold heading `**Needs your judgement**`:
+1. **Verdict and summary:** first `**Ready to merge: yes.**`, `**Ready to merge: yes, with notes.**` or `**Ready to merge: no.**`, then one plain sentence on what changed, for someone who has not read the code. Put any further facts (numbers, what did not change, what the last run found) as short bullets under it, one fact per bullet, never as more sentences in the same paragraph. `yes` means a person can merge it as it is after their own look; `yes, with notes` means it can be merged, but the notes deserve a look first; `no` means at least one `P0` or `P1` finding, or a change that is not what the work item asks. The review still never merges.
+2. **Not proven by tests:** one line listing the promised behaviours that no test proves, or `Every promised behaviour has a test.`
+3. **Findings:** one bullet per finding, `[P2 - Medium] Concise title. See path:line`, or `No findings.` On a later run, three short lists under `Fixed`, `Still open` and `New`; leave out an empty list.
+4. **Rule candidates:** only when there is one, one line each, in exactly this form, so they can be searched across pull requests:
+   `Rule candidate: <the pattern> | seen in: <this PR's places and earlier PR numbers> | proposal: <a rule in one sentence, or better an automatic check>`
+5. **Worth a look:** the last part a person reads. The one to three places where a person must decide, because the review cannot, as a table under the bold heading `**Worth a look**`:
 
    ```text
-   | Where | What to decide | Why it matters |
+   | Where | Question | Why it matters |
    | --- | --- | --- |
    | `path:line` | The question, in a few words | The cost if it is decided wrong, in a few words |
    ```
 
    One row per place, short cells, no line breaks inside a cell. Leave out the section when nothing needs a person's judgement.
-3. **Not proven by tests:** one line listing the promised behaviours that no test proves, or `Every promised behaviour has a test.`
-4. **Findings:** one bullet per finding, `[P2 - Medium] Concise title. See path:line`, or `No findings.` On a later run, three short lists under `Fixed`, `Still open` and `New`; leave out an empty list.
-5. **Rule candidates:** only when there is one, one line each, in exactly this form, so they can be searched across pull requests:
-   `Rule candidate: <the pattern> | seen in: <this PR's places and earlier PR numbers> | proposal: <a rule in one sentence, or better an automatic check>`
 6. **Details for agents:** one folded block, `<details><summary>Details for agents</summary>`, holding everything an agent needs to fix the findings without asking:
    - `### Findings in full`: every finding, also those posted on lines, in the full format above with all its lines. On a later run, mark each `Status: fixed`, `Status: still open` or `Status: new` on the line under its title.
    - `### Test audit`: each promised behaviour, whether a test proves it, and which test.
