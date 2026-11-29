@@ -103,7 +103,6 @@ Work items are in Plane, project CDB. They move through the columns from left to
 ## Pull requests
 
 - Every code change goes through a pull request. Do not push to `main`.
-- Before pushing a backend change, run `./scripts/check-backend.sh`, the same checks the pull request runs. If it warns that coverage is below the bar, add tests for the new code or say in the pull request why not.
 - Name the work item in the branch and in the pull request title. The title starts with the work item and continues with a short name a person can read, for example `CDB-49 Forgot password`. The branch follows the same idea, for example `cdb-49-forgot-password`.
 - Fill in the pull request template. Do not delete its checklist.
 - When the pull request is open, move the work item to In Review. When it is merged, move it to Done.
