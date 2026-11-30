@@ -1,11 +1,7 @@
-using Microsoft.AspNetCore.WebUtilities;
 using System.Net.Mail;
-using System.Security.Cryptography;
 
 public sealed class AccountRegistrationService : IAccountRegistrationService
 {
-    private const int TokenSize = 32;
-    private const int EncodedTokenLength = 43;
     private const string ConfirmationPath = "/Account/VerifyEmail";
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(24);
 
@@ -58,9 +54,7 @@ public sealed class AccountRegistrationService : IAccountRegistrationService
         string culture = ResolveCulture(input.Culture);
         DateTime issuedAtUtc = _timeProvider.GetUtcNow().UtcDateTime;
 
-        byte[] rawTokenBytes = RandomNumberGenerator.GetBytes(TokenSize);
-        string rawToken = WebEncoders.Base64UrlEncode(rawTokenBytes);
-        byte[] tokenHash = SHA256.HashData(rawTokenBytes);
+        (string rawToken, byte[] tokenHash) = AccountTokenCodec.CreateToken();
         (string passwordHash, string passwordSalt) = _passwordHasher.HashPassword(password);
 
         EmailTokenIssuance token = new(
@@ -115,7 +109,7 @@ public sealed class AccountRegistrationService : IAccountRegistrationService
 
     public AccountEmailVerificationReviewResult ReviewEmailVerification(string? token)
     {
-        if (!TryHashVerificationToken(token, out byte[] tokenHash))
+        if (!AccountTokenCodec.TryHashToken(token, out byte[] tokenHash))
         {
             return new AccountEmailVerificationReviewResult(
                 AccountEmailVerificationReviewResultCode.InvalidToken);
@@ -156,9 +150,7 @@ public sealed class AccountRegistrationService : IAccountRegistrationService
 
         string culture = ResolveCulture(input.Culture);
         DateTime issuedAtUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        byte[] rawTokenBytes = RandomNumberGenerator.GetBytes(TokenSize);
-        string rawToken = WebEncoders.Base64UrlEncode(rawTokenBytes);
-        byte[] tokenHash = SHA256.HashData(rawTokenBytes);
+        (string rawToken, byte[] tokenHash) = AccountTokenCodec.CreateToken();
         EmailTokenIssuance token = new(
             EmailTokenPurpose.RegistrationVerification,
             tokenHash,
@@ -216,7 +208,7 @@ public sealed class AccountRegistrationService : IAccountRegistrationService
 
     public AccountEmailVerificationResult ConfirmEmailVerification(string? token)
     {
-        if (!TryHashVerificationToken(token, out byte[] tokenHash))
+        if (!AccountTokenCodec.TryHashToken(token, out byte[] tokenHash))
         {
             return new AccountEmailVerificationResult(
                 AccountEmailVerificationResultCode.InvalidToken);
@@ -301,39 +293,4 @@ public sealed class AccountRegistrationService : IAccountRegistrationService
         return $"registration-verification-{Convert.ToHexString(tokenHash)}";
     }
 
-    private static bool TryHashVerificationToken(string? token, out byte[] tokenHash)
-    {
-        tokenHash = [];
-
-        if (token is null || token.Length != EncodedTokenLength)
-        {
-            return false;
-        }
-
-        byte[] rawToken;
-
-        try
-        {
-            rawToken = WebEncoders.Base64UrlDecode(token);
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-
-        try
-        {
-            if (rawToken.Length != TokenSize)
-            {
-                return false;
-            }
-
-            tokenHash = SHA256.HashData(rawToken);
-            return true;
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(rawToken);
-        }
-    }
 }

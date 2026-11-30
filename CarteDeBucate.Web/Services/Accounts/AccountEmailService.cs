@@ -1,11 +1,7 @@
-using Microsoft.AspNetCore.WebUtilities;
 using System.Net.Mail;
-using System.Security.Cryptography;
 
 public sealed class AccountEmailService : IAccountEmailService
 {
-    private const int TokenSize = 32;
-    private const int EncodedTokenLength = 43;
     private const string ConfirmationPath = "/Settings/ConfirmEmailChange";
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(24);
 
@@ -102,7 +98,7 @@ public sealed class AccountEmailService : IAccountEmailService
 
         string culture = ResolveCulture(user.PreferredCulture ?? input.Culture);
         DateTime issuedAtUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        (string rawToken, byte[] tokenHash) = CreateToken();
+        (string rawToken, byte[] tokenHash) = AccountTokenCodec.CreateToken();
         EmailTokenIssuance token = new(
             EmailTokenPurpose.EmailChangeVerification,
             tokenHash,
@@ -155,7 +151,7 @@ public sealed class AccountEmailService : IAccountEmailService
 
         string culture = ResolveCulture(user.PreferredCulture ?? requestCulture);
         DateTime issuedAtUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        (string rawToken, byte[] tokenHash) = CreateToken();
+        (string rawToken, byte[] tokenHash) = AccountTokenCodec.CreateToken();
         EmailChangeResendResult persistenceResult = _accountRepository.ResendEmailChange(
             userId,
             new EmailChangeResendIssuance(
@@ -193,7 +189,7 @@ public sealed class AccountEmailService : IAccountEmailService
 
     public AccountEmailChangeReviewResult ReviewEmailChange(int userId, string? token)
     {
-        if (!TryHashToken(token, out byte[] tokenHash))
+        if (!AccountTokenCodec.TryHashToken(token, out byte[] tokenHash))
         {
             return new AccountEmailChangeReviewResult(
                 AccountEmailChangeReviewResultCode.InvalidToken);
@@ -223,7 +219,7 @@ public sealed class AccountEmailService : IAccountEmailService
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!TryHashToken(token, out byte[] tokenHash))
+        if (!AccountTokenCodec.TryHashToken(token, out byte[] tokenHash))
         {
             return new AccountEmailChangeConfirmationResult(
                 AccountEmailChangeConfirmationResultCode.InvalidToken);
@@ -319,22 +315,6 @@ public sealed class AccountEmailService : IAccountEmailService
         }
     }
 
-    private static (string RawToken, byte[] TokenHash) CreateToken()
-    {
-        byte[] rawTokenBytes = RandomNumberGenerator.GetBytes(TokenSize);
-
-        try
-        {
-            return (
-                WebEncoders.Base64UrlEncode(rawTokenBytes),
-                SHA256.HashData(rawTokenBytes));
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(rawTokenBytes);
-        }
-    }
-
     private static bool TryNormalizeValidEmail(string? email, out string normalizedEmail)
     {
         normalizedEmail = string.Empty;
@@ -357,39 +337,4 @@ public sealed class AccountEmailService : IAccountEmailService
         return $"{purpose}-{Convert.ToHexString(tokenHash)}";
     }
 
-    private static bool TryHashToken(string? token, out byte[] tokenHash)
-    {
-        tokenHash = [];
-
-        if (token is null || token.Length != EncodedTokenLength)
-        {
-            return false;
-        }
-
-        byte[] rawToken;
-
-        try
-        {
-            rawToken = WebEncoders.Base64UrlDecode(token);
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-
-        try
-        {
-            if (rawToken.Length != TokenSize)
-            {
-                return false;
-            }
-
-            tokenHash = SHA256.HashData(rawToken);
-            return true;
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(rawToken);
-        }
-    }
 }
