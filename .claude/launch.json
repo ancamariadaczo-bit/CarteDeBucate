@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "./scripts/dev-run.sh",
+      "runtimeArgs": [],
+      "port": 7080,
+      "url": "https://localhost:7080"
+    }
+  ]
+}

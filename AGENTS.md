@@ -23,6 +23,13 @@ Skills. Load the `SKILL.md` when its case comes up:
 - `.claude/skills` is a symbolic link to `.agents/skills`, because Claude Code looks for skills only there. Add a skill in `.agents/skills`, never through the link, and add a row to the table above.
 - When a skill or rules file is added, moved or removed, update these tables in the same pull request.
 
+## Run locally
+
+- In a new checkout or worktree, run `./scripts/dev-setup.sh` first. It is safe to run again. When it stops, it prints what a person must do, such as installing the .NET 10 SDK or trusting the HTTPS certificate; ask the person, do not work around it.
+- Start the backend with `./scripts/dev-run.sh`. It prints the URL. The main checkout runs on https://localhost:7080; any other worktree gets its own ports in `.dev-ports`, so several worktrees can run at once.
+- In Claude Code, the launch configuration `backend` in `.claude/launch.json` runs the same script, but its port is fixed at 7080, so it covers only the main checkout. In another worktree, run the script and open the URL it prints.
+- The Chrome extension talks only to port 7080, so work on the extension in the main checkout.
+
 ## Code reviews
 
 - Use `$pr-review` for every code review in this repository. Quick mode runs before every push and asks whether the code is correct: the author's agent runs the checks and hunts for defects in the new commits, then fills in the line `Local review ran:` in the pull request. Full mode runs on the pull request and asks whether it is the right change and ready to merge: a fresh reviewer checks scope, placement, duplicates, rules and tests, and writes a brief for the human reviewer. It loads `$dotnet-code-review` for C# and .NET and `$javascript-code-review` for JavaScript and the Chrome Extension.

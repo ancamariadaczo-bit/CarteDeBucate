@@ -64,6 +64,40 @@ The project uses:
 * GitHub Actions
 * Render
 
+## Running locally
+
+Two commands get a checkout or a worktree running:
+
+```bash
+./scripts/dev-setup.sh
+./scripts/dev-run.sh
+```
+
+`dev-setup.sh` is safe to run again. It checks the .NET 10 SDK and the Node
+version CI uses (22), restores the packages, sets `Jwt:Key` in user secrets to
+a random value if it is missing, activates the git hooks, installs the Recipe
+Clipper dependencies and checks the HTTPS development certificate. Last, it
+picks the ports.
+
+`dev-run.sh` starts the web app in Development and prints its URL. The main
+checkout runs on `https://localhost:7080` and `http://localhost:5080`, the
+ports the Chrome extension expects. Every other worktree gets its own pair,
+written by the setup script to the git-ignored file `.dev-ports`
+(`CDB_HTTP_PORT`, `CDB_HTTPS_PORT`). The script then also points the account
+email links and the development import origins at those ports, so several
+worktrees can run at the same time. Work on the Chrome extension in the main
+checkout.
+
+Some steps need a person, and the setup script stops and says so:
+
+* installing the .NET 10 SDK, on macOS with `brew install dotnet@10`;
+* on macOS, trusting the development certificate once with
+  `dotnet dev-certs https --trust`, which asks for your password (on other
+  systems the script only warns that the certificate is not trusted);
+* in the Codex app, setting up a Local environment for the repository with the
+  setup script `./scripts/dev-setup.sh` and an action "Run backend" with
+  `./scripts/dev-run.sh`, so every new thread runs the setup on its own.
+
 ## Testing
 
 The project is tested and reviewed locally before a push, then tested again on
