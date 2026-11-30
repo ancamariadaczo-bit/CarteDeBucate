@@ -45,9 +45,13 @@ public class SettingsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    // MVC1004 warns because the bind prefix matches a property name. The prefix
+    // is explicit, so binding is not ambiguous.
+#pragma warning disable MVC1004
     public IActionResult UpdatePreferredCulture(
         [Bind(Prefix = nameof(SettingsIndexViewModel.PreferredCulture))]
         PreferredCultureViewModel model)
+#pragma warning restore MVC1004
     {
         User? user = GetCurrentUser();
 
