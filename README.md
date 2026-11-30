@@ -91,8 +91,9 @@ checkout.
 Some steps need a person, and the setup script stops and says so:
 
 * installing the .NET 10 SDK, on macOS with `brew install dotnet@10`;
-* trusting the development certificate once with
-  `dotnet dev-certs https --trust`, which asks for your password;
+* on macOS, trusting the development certificate once with
+  `dotnet dev-certs https --trust`, which asks for your password (on other
+  systems the script only warns that the certificate is not trusted);
 * in the Codex app, setting up a Local environment for the repository with the
   setup script `./scripts/dev-setup.sh` and an action "Run backend" with
   `./scripts/dev-run.sh`, so every new thread runs the setup on its own.

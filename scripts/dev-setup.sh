@@ -61,13 +61,21 @@ echo "==> JavaScript dependencies"
 (cd "$REPO_ROOT/CarteDeBucate.ChromeExtension" && npm ci)
 
 echo "==> HTTPS development certificate"
-if ! dotnet dev-certs https --check --trust >/dev/null 2>&1; then
+if dotnet dev-certs https --check --trust >/dev/null 2>&1; then
+    echo "The certificate is trusted."
+elif [ "$(uname -s)" = "Darwin" ]; then
     echo "The HTTPS development certificate is not trusted. A person must run"
     echo "this once (it asks for their password), then run this script again:"
     echo "  dotnet dev-certs https --trust"
     exit 1
+else
+    # Outside macOS, `--trust` cannot trust the certificate for every client,
+    # so the check always fails there, also on cloud agents. Make sure a
+    # certificate exists so the app starts, and carry on.
+    dotnet dev-certs https >/dev/null
+    echo "Warning: the HTTPS development certificate is not trusted on this system."
+    echo "The app still runs; a browser or curl may need to accept the certificate."
 fi
-echo "The certificate is trusted."
 
 echo "==> Ports"
 
