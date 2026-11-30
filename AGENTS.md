@@ -35,7 +35,7 @@ Skills. Load the `SKILL.md` when its case comes up:
 ## Where the documentation lives
 
 - Product and technical documentation is in Plane, project CDB, under Pages. Read the page `Start here` first: https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/78c4cfc5-c607-4e3a-9ed4-5d688b2bb089
-- `Start here` holds the working rules, the page templates and the index of all pages. The page `Architecture` describes the system as it is today.
+- `Start here` holds the working rules, the page templates and an index of the standing pages (architecture, roadmaps, templates). Design pages (BRIEF, PRD, HLD, DTD) are not listed there: find them from their work item or by name in Pages. The page `Architecture` describes the system as it is today.
 - The new web app has two pages of its own: `Architecture: Frontend` (how it is built): https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/005efa3a-b738-4d9d-96de-bf9698fac86c and `Roadmap: Web UI` (its stages and work items, including the backend sub-items under CDB-12): https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/cd66405b-4c13-429f-9341-45bfaa85eca4
 - The code is the source of truth. When a page and the code disagree, trust the code and say so.
 
@@ -53,7 +53,7 @@ A feature is a change to the product. A change that alters behaviour goes throug
 - The PRD, HLD and DTD are pages in Plane, named `[TYPE] YYYY-MM-DD Area: Change (CDB-N)`. Each starts with a status line that is either Draft or Ready.
 - An idea that comes before a PRD can have a `[BRIEF]` page with the same naming and status line (see Ideas below).
 - Do not implement from a page whose status is Draft.
-- A new PRD, HLD or DTD is drafted first in the session that writes it, so it can be changed quickly while a person reviews it. In Claude, draft it as a Claude Doc. In another tool, such as Codex or ChatGPT, use that tool's own equivalent if it has one, such as ChatGPT canvas. Otherwise use a Markdown file in the repository's `.drafts/` folder, which git ignores. When the person has settled the open points, the agent uploads it to Plane in one write, still marked Draft, and adds its line to the index in `Start here` in the same step. From then on the Plane page is the only copy: later changes are made there, and the draft is not updated again (a draft file is deleted). At a handoff before the upload, the handoff prompt names the draft (its link or file path), and a `.drafts/` file in a worktree is uploaded to Plane as Draft first.
+- A new PRD, HLD or DTD is drafted first in the session that writes it, so it can be changed quickly while a person reviews it. In Claude, draft it as a Claude Doc. In another tool, such as Codex or ChatGPT, use that tool's own equivalent if it has one, such as ChatGPT canvas. Otherwise use a Markdown file in the repository's `.drafts/` folder, which git ignores. When the person has settled the open points, the agent uploads it to Plane in one write, still marked Draft, and links it from the work item. From then on the Plane page is the only copy: later changes are made there, and the draft is not updated again (a draft file is deleted). At a handoff before the upload, the handoff prompt names the draft (its link or file path), and a `.drafts/` file in a worktree is uploaded to Plane as Draft first.
 - Each PRD, HLD and DTD is written in its own thread or session that a person starts, one document at a time, and a person reviews it before the next one starts. Agents may create work items and modules, but never start one of these documents on their own.
 - Small changes such as bug fixes and chores skip the four steps. They need only a work item with enough detail.
 - Technical work that a user never sees, such as a new package, an API used only by our own apps, a migration or the switch-over, has no PRD. It goes HLD, DTD, sub-items. When an API serves a screen, the HLD of that screen designs the endpoints together with the screen, and the API item gets only a DTD and sub-items, after that HLD is Ready.
@@ -65,7 +65,7 @@ An idea is something nobody has committed to yet. When someone says "I have an i
 
 1. Search Plane for a work item or page that already covers it. If one exists, add to it instead.
 2. Create a work item in Backlog with the label `Idea`, named `Idea: <short name>`. Its description says the idea in a few lines, why it is not for now, and links.
-3. If the idea carries real thinking (research, options, a recommendation), write a `[BRIEF]` page with the template in `Start here`, link it from the work item (a link at the top of the description and one under Links; the free plan does not show attached pages) and add it to the index in `Start here`. A small idea stays as the work item alone.
+3. If the idea carries real thinking (research, options, a recommendation), write a `[BRIEF]` page with the template in `Start here`, link it from the work item (a link at the top of the description and one under Links; the free plan does not show attached pages). A small idea stays as the work item alone.
 4. Write it as a suggestion: the reason, the alternatives and the open questions. Do not specify behaviour; that is the PRD's job later.
 5. Leave it in Backlog. Do not groom it, and do not start work on it.
 
