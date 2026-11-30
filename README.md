@@ -93,10 +93,16 @@ Some steps need a person, and the setup script stops and says so:
 * installing the .NET 10 SDK, on macOS with `brew install dotnet@10`;
 * on macOS, trusting the development certificate once with
   `dotnet dev-certs https --trust`, which asks for your password (on other
-  systems the script only warns that the certificate is not trusted);
-* in the Codex app, setting up a Local environment for the repository with the
-  setup script `./scripts/dev-setup.sh` and an action "Run backend" with
-  `./scripts/dev-run.sh`, so every new thread runs the setup on its own.
+  systems the script only warns that the certificate is not trusted).
+
+The Codex app reads its Local environment from
+`.codex/environments/environment.toml`. Every new worktree thread moves to the
+latest `main` from GitHub, whatever branch the checkout is on, then runs the
+setup script. Ask the agent to switch branch when a thread should work on
+another one. The action "Run backend" in the thread's header runs
+`./scripts/dev-run.sh`, and the cleanup script stops that worktree's backend
+before the worktree is deleted. Change the environment in the app's settings,
+not by hand, and commit the file the app writes.
 
 ## Testing
 
