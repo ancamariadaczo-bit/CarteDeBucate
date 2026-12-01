@@ -54,9 +54,6 @@ else
     echo "Jwt:Key was set to a new random value."
 fi
 
-echo "==> Git hooks"
-"$REPO_ROOT/scripts/setup-git-hooks.sh"
-
 echo "==> JavaScript dependencies"
 (cd "$REPO_ROOT/CarteDeBucate.ChromeExtension" && npm ci)
 

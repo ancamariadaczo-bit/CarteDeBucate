@@ -12,23 +12,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      # --------------------
-      # C# TESTS
-      # --------------------
-
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-
-      # Formatting and analyzers, a build where warnings fail, all tests and
-      # the line coverage bar. Locally: ./scripts/check-backend.sh
-      - name: Run backend checks
-        run: ./scripts/check-backend.sh
-
-      # --------------------
-      # JAVASCRIPT TESTS
-      # --------------------
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -39,6 +26,8 @@ jobs:
         run: npm ci
         working-directory: ./CarteDeBucate.ChromeExtension
 
-      - name: Run JavaScript tests
-        run: npm test
-        working-directory: ./CarteDeBucate.ChromeExtension
+      # The backend checks (formatting and analyzers, a build where warnings
+      # fail, all tests, the line coverage bar), then the JavaScript tests.
+      # Locally: ./scripts/check.sh
+      - name: Run checks
+        run: ./scripts/check.sh
