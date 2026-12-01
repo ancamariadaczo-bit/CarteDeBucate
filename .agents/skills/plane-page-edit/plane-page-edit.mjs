@@ -15,6 +15,10 @@ const PROJECT = "79a91058-4927-469c-a296-cf8b04f74799";
 // Plane answers 413 to a write body over about 100 KB (measured 1 December 2026: 99,492 bytes passed, 104,492 failed).
 const MAX_BODY_BYTES = 99_000;
 
+const TOO_LARGE =
+  "page is too large for the Plane API, even after compacting. Nothing was written. " +
+  "Propose to the person that the page be split into smaller pages, then edit the part you need";
+
 function fail(message) {
   console.error(`ERROR: ${message}`);
   process.exit(1);
@@ -32,6 +36,7 @@ async function call(method, pageId, token, body) {
   if (!response.ok) {
     const message = `${method} ${response.status}: ${(await response.text()).slice(0, 500)}`;
     if (method === "GET") throw new ReadError(message);
+    if (response.status === 413) fail(TOO_LARGE);
     fail(message);
   }
   return response.json();
@@ -122,7 +127,7 @@ if (text(compactHtml) !== text(newHtml)) fail("compacting would change the page 
 const body = JSON.stringify({ description_html: compactHtml });
 const bodyBytes = Buffer.byteLength(body);
 if (bodyBytes > MAX_BODY_BYTES) {
-  fail(`page is too large for the Plane API even after compacting (${bodyBytes} bytes, limit about ${MAX_BODY_BYTES}); use the Plane MCP`);
+  fail(`${TOO_LARGE} (${bodyBytes} bytes to send, limit about ${MAX_BODY_BYTES})`);
 }
 if (args.dryRun) {
   console.log(`OK dry run: ${edits.length} edit(s) apply cleanly to '${before.name}' (${bodyBytes} bytes to send)`);
