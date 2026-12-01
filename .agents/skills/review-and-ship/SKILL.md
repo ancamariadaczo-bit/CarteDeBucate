@@ -32,13 +32,17 @@ Run the skill `pr-review` in quick mode on the commits that are not on GitHub ye
 - the branch is already on GitHub: `origin/<branch>`;
 - the branch is new: `git merge-base HEAD origin/main`.
 
+When the branch is on GitHub but `git merge-base --is-ancestor origin/<branch> HEAD` fails, its history was rewritten. Stop and tell the user; do not push.
+
 ### 4. Fix, then check again
 
 Fix the findings and commit the fixes. When anything changed after the checks ran, go back to step 2: the code you push is always code that passed the checks and was reviewed. A finding you do not fix is named in the pull request, with the reason.
 
 ### 5. Push
 
-`git push -u origin <branch>`. A branch you rebased is pushed with `--force-with-lease`, never with a plain `--force`.
+`git push -u origin <branch>`. Never force push.
+
+To bring the branch up to date with `main`, merge `origin/main` into it. Do not rebase or amend commits that are already on GitHub: a rewritten history needs a force push, and that breaks the review comments on the pull request.
 
 ### 6. Open or update the pull request
 
