@@ -23,7 +23,7 @@ Do the steps in order. When a step fails and you cannot fix it, stop and tell th
 
 ### 2. Run the checks
 
-Run the skill `run-checks` and follow what it says about failures and coverage. Go on only when the checks pass.
+Run the skill `run-checks` and follow what it says about failures and coverage. Go on only when the checks pass, or when `run-checks` skipped them because only Markdown files changed.
 
 ### 3. Review the new commits
 

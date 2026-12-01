@@ -15,9 +15,11 @@ The checks prove nothing for a change that touches no code. Before you run them,
 
 ```bash
 git fetch origin main
-git diff --name-only $(git merge-base HEAD origin/main)
-git status --porcelain
+git diff --name-only --no-renames $(git merge-base HEAD origin/main)
+git status --porcelain --no-renames
 ```
+
+`--no-renames` lists a renamed file under both its old and its new name, so a code file renamed to `.md` still counts as code.
 
 When every file in both lists ends in `.md`, do not run the checks. Report `Checks skipped: only Markdown files changed` and go on.
 
