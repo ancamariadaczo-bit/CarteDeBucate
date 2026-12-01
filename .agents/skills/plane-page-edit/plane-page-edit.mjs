@@ -45,7 +45,9 @@ async function readPage(pageId, token) {
   return page;
 }
 
-const stripTags = (html) => html.replace(/<[^>]+>/g, " ");
+// A tag runs to the first ">" outside quotes; Plane's class values can contain ">".
+const TAG = /<[a-zA-Z/](?:[^>"]|"[^"]*")*>/g;
+const stripTags = (html) => html.replace(TAG, " ");
 // Plane re-encodes characters when it stores HTML, so compare decoded text.
 const decodeEntities = (value) =>
   value
@@ -74,8 +76,7 @@ const compactTag = (tag) =>
     .replace(/ style=""/g, "")
     .replace(/ colspan="1"/g, "")
     .replace(/ rowspan="1"/g, "");
-// A tag runs to the first ">" outside quotes; Plane's class values can contain ">".
-const compact = (html) => html.replace(/<[a-zA-Z](?:[^>"]|"[^"]*")*>/g, compactTag);
+const compact = (html) => html.replace(TAG, compactTag);
 
 function applyEdits(html, edits) {
   edits.forEach((edit, index) => {
