@@ -90,7 +90,7 @@ The agent stays one step ahead. Whenever it finishes a piece of work (a push, a 
 
 A reply that only answers a question does not need it.
 
-The agent does not start a step that needs a person's yes, such as moving an item to To Do or marking a page Ready. It asks.
+The agent does not start a step that needs a person's yes, such as moving an item to To Do or marking a page Ready. It asks. Moving an item to Ready for dev is not such a step: once its documents are Ready and its sub-items exist, the agent that created the sub-items moves the item and its sub-items to Ready for dev without asking.
 
 At a handoff (a PRD, HLD or DTD becomes Ready, or a sub-item is merged and the next one starts), or when its conversation has grown long, the agent recommends continuing in a new chat. Before that it saves everything: pages written, the work item updated, and decisions from the conversation written into the page or the work item, never left only in the chat. Then it gives a short handoff prompt any agent can start from: the work item, "read AGENTS.md and Start here", links to the Ready pages, the next step and any open question.
 
@@ -103,7 +103,7 @@ Work items are in Plane, project CDB. They move through the columns from left to
 | Backlog | An idea or a need nobody has agreed to yet. Ideas carry the label `Idea` and may have a `[BRIEF]` page. | Anyone |
 | To Do | Agreed to be done. Not specified yet. | A person, once Attila and Anca agree |
 | Grooming | Someone is writing the specification right now: PRD, HLD, DTD, sub-items. | The person or agent writing it |
-| Ready for dev | Fully specified. Work may start. | A person, or an agent once a person has agreed |
+| Ready for dev | Fully specified. Work may start. | The agent that created the sub-items, right after creating them, without asking; or a person |
 | In Progress | Someone is implementing it. | The person or agent who starts |
 | In Review | A pull request is open. | The person or agent who opened it |
 | Done | The pull request is merged. | The person or agent who merged it |
