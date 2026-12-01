@@ -17,6 +17,7 @@ Skills. Load the `SKILL.md` when its case comes up:
 | --- | --- | --- |
 | `pr-review` | Every code review: checks a change against `.agents/rules` and loads the language skills below | `.agents/skills/pr-review/SKILL.md` |
 | `pr-fix` | Handling the comments on a pull request: judges each one, agrees with the user what to fix, fixes it and records the decisions. Also when the user only says "fix the comments" | `.agents/skills/pr-fix/SKILL.md` |
+| `plane-page-edit` | Every change to part of an existing Plane page, such as marking it Ready or fixing a line. A script makes the edit in seconds; the Plane MCP stays for new pages and whole-page rewrites | `.agents/skills/plane-page-edit/SKILL.md` |
 | `dotnet-code-review` | Reviewing C# and .NET changes | `.agents/skills/dotnet-code-review/SKILL.md` |
 | `javascript-code-review` | Reviewing JavaScript and Chrome Extension changes | `.agents/skills/javascript-code-review/SKILL.md` |
 
