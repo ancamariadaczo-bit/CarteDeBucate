@@ -5,6 +5,8 @@ description: Change part of an existing Plane page in Carte de bucate (mark a pa
 
 # Plane page edit
 
+This skill is the same in every repository of the project. The original is in `CarteDeBucate`; change it there first, then copy it.
+
 The Plane MCP returns a page body three times and only accepts the whole body back, so a one-line edit through it takes minutes. This skill's script talks to the Plane REST API directly: you give it only the change, and it reads, checks, writes and verifies on its own. It prints one line, never the body.
 
 ## Setup, once per person
@@ -47,8 +49,9 @@ The script needs only Node, with no packages. If `PLANE_API_KEY` is missing, it 
 - It reads the page again just before writing, and stops if `updated_at` changed since the first read. A very short gap before the write remains; that is accepted.
 - After writing, it reads the page back and checks that the text equals what it sent and that every heading is still there.
 - It refuses locked or archived pages.
+- Renaming a heading counts as removing it and is refused. Rename headings through the Plane MCP or in Plane.
 
-If it prints `ERROR`, nothing was written, except after the write step ("differs from what was sent", "headings missing"). In that case, open the page in Plane and tell the user.
+If it prints `ERROR`, nothing was written, unless the message says the edit was written ("WAS written", "after the write"). In that case, open the page in Plane and tell the user.
 
 ## Notes
 
