@@ -136,6 +136,9 @@ runs the Recipe Clipper JavaScript tests (`npm test`).
 
 A person who pushes by hand runs `./scripts/check.sh` first.
 
+When a change touches only Markdown files, `run-checks` skips the checks.
+GitHub Actions still runs them on the pull request.
+
 ### GitHub Actions
 
 After a push, GitHub Actions runs the same script, `./scripts/check.sh`, again in a clean environment. The coverage table is shown in the run summary.

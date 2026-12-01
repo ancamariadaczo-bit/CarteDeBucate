@@ -5,9 +5,23 @@ description: Run the automatic checks of this repository (formatting, analyzers,
 
 # Run the checks
 
-The automatic checks say whether the code is sound: formatting, analyzers, the build, every test and coverage. They run here before a push and again on GitHub for every pull request. This skill runs them and says what to do with the result. `review-and-ship` calls it; you can also run it alone.
+The automatic checks say whether the code is sound: formatting, analyzers, the build, every test and coverage. They run here before a push and again on GitHub for every pull request. This skill runs them, or skips them when only Markdown files changed, and says what to do with the result. `review-and-ship` calls it; you can also run it alone.
 
 This file is different in each repository of the project, because each one has its own checks.
+
+## Skip when only Markdown files changed
+
+The checks prove nothing for a change that touches no code. Before you run them, list the files the change touches, against `main`:
+
+```bash
+git fetch origin main
+git diff --name-only $(git merge-base HEAD origin/main)
+git status --porcelain
+```
+
+When every file in both lists ends in `.md`, do not run the checks. Report `Checks skipped: only Markdown files changed` and go on.
+
+One file of any other kind means the checks run: a script, a workflow, a configuration file, a file with no extension. Decide by the list, not by whether the change feels like code. GitHub Actions still runs the checks on the pull request.
 
 ## Run
 
