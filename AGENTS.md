@@ -44,9 +44,11 @@ Skills. Load the `SKILL.md` when its case comes up:
 
 ## Where the documentation lives
 
-- Product and technical documentation is in Plane, project CDB, under Pages. Read the page `Start here` first: https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/78c4cfc5-c607-4e3a-9ed4-5d688b2bb089
-- `Start here` holds the working rules, the page templates and the index of all pages. The page `Architecture` describes the system as it is today.
+- Product and technical documentation is in Plane, project CDB, under Pages. Pages are flat, because the free plan has no nesting and no labels: find a page from its work item, or type its tag or area in the page search.
+- The page `Architecture` describes the system as it is today.
 - The new web app has two pages of its own: `Architecture: Frontend` (how it is built): https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/005efa3a-b738-4d9d-96de-bf9698fac86c and `Roadmap: Web UI` (its stages and work items, including the backend sub-items under CDB-12): https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/cd66405b-4c13-429f-9341-45bfaa85eca4
+- Only these pages are kept up to date: `Architecture`, `Architecture: Frontend`, `Roadmap: Web UI`, `How to: test and deploy` (https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/abdb14b3-d4ac-4b43-baa6-fe88f6360541) and `How to: release the extension` (https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/d7e1ed0b-aa91-4473-8c61-d13f8b875b16). Every other page describes one change as it was planned.
+- Every page is copied nightly to the private repository `attl8d/cartedebucate-docs-backup`.
 - The code is the source of truth. When a page and the code disagree, trust the code and say so.
 
 ## How a change is made
@@ -62,8 +64,17 @@ A feature is a change to the product. A change that alters behaviour goes throug
 
 - The PRD, HLD and DTD are pages in Plane, named `[TYPE] YYYY-MM-DD Area: Change (CDB-N)`. Each starts with a status line that is either Draft or Ready.
 - An idea that comes before a PRD can have a `[BRIEF]` page with the same naming and status line (see Ideas below).
+- Each page follows its template, in this order of sections:
+  - BRIEF: status and link to the work item. Problem or opportunity. Why it matters. What we already know. Options, with a recommendation. Open questions. Why not now, and what would trigger it. Links.
+  - PRD: status. Problem and goal. Who it is for. Behaviour, step by step. Rules and limits. Texts the user sees. Out of scope. Open questions. Acceptance criteria.
+  - HLD: status and link to the PRD. Overview. Parts that change. Flow. Data. Security. Alternatives rejected. Risks and open points.
+  - DTD: status and links to the PRD and HLD. Constants. Change list by file. Contracts and signatures. Behaviour of each part. Data and migration. Edge cases. Test plan. Task breakdown.
+- Explain the choices of a change in its HLD, under Alternatives rejected.
+- A statement about the code in a page is checked against `origin/main` and names the commit it was checked against.
+- Do not rewrite the pages of a change that is already built. If the behaviour changes later, that is a new change with its own pages, linking back to the old ones.
+- When a change adds, removes or rewires a part of the system, update `Architecture`. When it alters how the project is tested, deployed or released, update the matching how-to page.
 - Do not implement from a page whose status is Draft.
-- A new PRD, HLD or DTD is drafted first in the session that writes it, so it can be changed quickly while a person reviews it. In Claude, draft it as a Claude Doc. In another tool, such as Codex or ChatGPT, use that tool's own equivalent if it has one, such as ChatGPT canvas. Otherwise use a Markdown file in the repository's `.drafts/` folder, which git ignores. When the person has settled the open points, the agent uploads it to Plane in one write, still marked Draft, and adds its line to the index in `Start here` in the same step. From then on the Plane page is the only copy: later changes are made there, and the draft is not updated again (a draft file is deleted). At a handoff before the upload, the handoff prompt names the draft (its link or file path), and a `.drafts/` file in a worktree is uploaded to Plane as Draft first.
+- A new PRD, HLD or DTD is drafted first in the session that writes it, so it can be changed quickly while a person reviews it. In Claude, draft it as a Claude Doc. In another tool, such as Codex or ChatGPT, use that tool's own equivalent if it has one, such as ChatGPT canvas. Otherwise use a Markdown file in the repository's `.drafts/` folder, which git ignores. When the person has settled the open points, the agent uploads it to Plane in one write, still marked Draft, and links it from the work item. From then on the Plane page is the only copy: later changes are made there, and the draft is not updated again (a draft file is deleted). At a handoff before the upload, the handoff prompt names the draft (its link or file path), and a `.drafts/` file in a worktree is uploaded to Plane as Draft first.
 - Each PRD, HLD and DTD is written in its own thread or session that a person starts, one document at a time, and a person reviews it before the next one starts. Agents may create work items and modules, but never start one of these documents on their own.
 - Small changes such as bug fixes and chores skip the four steps. They need only a work item with enough detail.
 - Technical work that a user never sees, such as a new package, an API used only by our own apps, a migration or the switch-over, has no PRD. It goes HLD, DTD, sub-items. When an API serves a screen, the HLD of that screen designs the endpoints together with the screen, and the API item gets only a DTD and sub-items, after that HLD is Ready.
@@ -75,7 +86,7 @@ An idea is something nobody has committed to yet. When someone says "I have an i
 
 1. Search Plane for a work item or page that already covers it. If one exists, add to it instead.
 2. Create a work item in Backlog with the label `Idea`, named `Idea: <short name>`. Its description says the idea in a few lines, why it is not for now, and links.
-3. If the idea carries real thinking (research, options, a recommendation), write a `[BRIEF]` page with the template in `Start here`, link it from the work item (a link at the top of the description and one under Links; the free plan does not show attached pages) and add it to the index in `Start here`. A small idea stays as the work item alone.
+3. If the idea carries real thinking (research, options, a recommendation), write a `[BRIEF]` page with its template (see How a change is made) and link it from the work item (a link at the top of the description and one under Links; the free plan does not show attached pages). A small idea stays as the work item alone.
 4. Write it as a suggestion: the reason, the alternatives and the open questions. Do not specify behaviour; that is the PRD's job later.
 5. Leave it in Backlog. Do not groom it, and do not start work on it.
 
@@ -95,7 +106,7 @@ A reply that only answers a question does not need it.
 
 The agent does not start a step that needs a person's yes, such as moving an item to To Do or marking a page Ready. It asks. Moving an item to Ready for dev is not such a step: once its documents are Ready and its sub-items exist, the agent that created the sub-items moves the item and its sub-items to Ready for dev without asking.
 
-At a handoff (a PRD, HLD or DTD becomes Ready, or a sub-item is merged and the next one starts), or when its conversation has grown long, the agent recommends continuing in a new chat. Before that it saves everything: pages written, the work item updated, and decisions from the conversation written into the page or the work item, never left only in the chat. Then it gives a short handoff prompt any agent can start from: the work item, "read AGENTS.md and Start here", links to the Ready pages, the next step and any open question.
+At a handoff (a PRD, HLD or DTD becomes Ready, or a sub-item is merged and the next one starts), or when its conversation has grown long, the agent recommends continuing in a new chat. Before that it saves everything: pages written, the work item updated, and decisions from the conversation written into the page or the work item, never left only in the chat. Then it gives a short handoff prompt any agent can start from: the work item, "read AGENTS.md", links to the Ready pages, the next step and any open question.
 
 ## The board
 
