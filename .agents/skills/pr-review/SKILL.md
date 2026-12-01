@@ -7,7 +7,7 @@ description: Review a change in Carte de bucate against the project's own rules 
 
 Every change gets two reviews, and each asks its own question. Quick mode runs before every push and asks: is this code correct? Full mode runs on the pull request and asks: is this the right change, and is it ready to merge? The review only reads and reports. It never edits files, pushes, approves or merges. A person still reviews every pull request.
 
-Formatting, the build, tests and coverage belong to the automatic checks, not to either review. Do not report what a check already reports.
+Formatting, the build, tests and coverage belong to the automatic checks, which the skill `run-checks` runs, not to either review. Do not report what a check already reports.
 
 This file is the same in every repository of the project. The original is in `CarteDeBucate`; change it there first, then copy it.
 
@@ -16,20 +16,19 @@ The caller names the mode. When it does not, use quick mode before a push and fu
 ## Quick mode: before every push
 
 - **Question:** is this code correct?
-- **Reviewer:** the author's own agent. For a person, the `pre-push` hook runs it through Codex when Codex is installed and logged in. An agent without the hook runs it itself before it pushes.
-- **Scope:** only the commits being pushed. A base given by the caller wins; the hook passes one.
+- **Reviewer:** the author's own agent, as a step of the skill `review-and-ship`, which runs the checks first and pushes afterwards.
+- **Scope:** only the commits being pushed. A base given by the caller wins; `review-and-ship` passes one.
 - **Written for:** the author, who fixes the findings at once.
 
 Steps:
 
-1. **Run the checks**, unless the caller says they already ran: the `pre-push` hook runs them before it starts the review, so skip this step there. A backend change in `CarteDeBucate`: run `./scripts/check-backend.sh` (formatting and analyzers, a build where warnings fail, all tests, line coverage). A failure blocks the push. When it warns that line coverage is below the bar, add tests for the new code, or say in the pull request why not.
-2. **Load the language skills.** For each kind of changed file, load the matching skill from `.agents/skills/` and follow its review priorities and checks:
+1. **Load the language skills.** For each kind of changed file, load the matching skill from `.agents/skills/` and follow its review priorities and checks:
    - C#, `.csproj`, Razor views, migrations, .NET tests: `dotnet-code-review`.
    - JavaScript, the Chrome extension and its manifest, Vitest tests: `javascript-code-review`.
    - When no skill matches a file type (for example TypeScript and React before a skill exists for them), review it for plain correctness and say so.
-3. **Hunt for defects.** Read the new commits, then the callers, contracts, configuration and tests needed to verify behaviour. Look for bugs, security holes, and behaviour the change promises that no test proves. Trace a realistic execution path before raising a finding, as the language skills describe.
-4. **Fix.** Fix the findings, or say in the pull request why one stays.
-5. **Leave one line.** Quick mode leaves no other record. Fill in the line `Local review ran:` in the pull request template, with who ran it (agent, or the Codex hook) and the result in a few words, for example `Local review ran: yes, Codex hook, 2 findings fixed`.
+2. **Hunt for defects.** Read the new commits, then the callers, contracts, configuration and tests needed to verify behaviour. Look for bugs, security holes, and behaviour the change promises that no test proves. Trace a realistic execution path before raising a finding, as the language skills describe.
+3. **Fix.** Fix the findings, or say in the pull request why one stays.
+4. **Leave one line.** Quick mode leaves no other record. Fill in the line `Local review ran:` in the pull request template, with who ran it and the result in a few words, for example `Local review ran: yes, agent, 2 findings fixed`.
 
 ## Full mode: on the pull request
 
@@ -48,8 +47,8 @@ Steps:
    - *Rule breaks*: any rule in `.agents/rules`, including area rules such as tokens, building blocks or translation keys in `web.md`. A new package, npm dependency, GitHub Action or other outside code is a finding unless the description or a linked design names it. Dead or commented-out code, errors caught and dropped.
    - *Weak tests*: see the test audit below.
    - *Unclear description*: one that does not say what changed, how it was verified and where to look hardest.
-3. **Bug pass only when needed.** Do not redo the line-by-line bug hunt of quick mode. Do one, with the language skills as in quick mode, only when the description does not say `Local review ran: yes`, because agents in the cloud push without the hook. A bug you notice in passing is always reported, whether or not the bug pass ran.
-4. **Audit the tests.** For each behaviour the pull request promises, say whether a test really proves it: a test that would fail if the behaviour broke, through the feature's door, not through private details. Name what is promised and not proven. A bug fix needs a test that fails before the fix. A coverage warning from the checks with neither new tests nor a reason in the description is a finding. The people who review do not read unit tests, so this audit is how they know.
+3. **Bug pass only when needed.** Do not redo the line-by-line bug hunt of quick mode. Do one, with the language skills as in quick mode, only when the description does not say `Local review ran: yes`, because then nobody hunted for bugs before the push. A bug you notice in passing is always reported, whether or not the bug pass ran.
+4. **Audit the tests.** For each behaviour the pull request promises, say whether a test really proves it: a test that would fail if the behaviour broke, through the feature's door, not through private details. Name what is promised and not proven. A bug fix needs a test that fails before the fix. A coverage warning from the checks with no new tests for the new code is a finding. The people who review do not read unit tests, so this audit is how they know.
 5. **Compare with the earlier run.** When this pull request already has a brief from an earlier run (a comment that contains `## PR review brief`; on GitHub it sits below a line that says the current review is running), read it and its line comments, then sort every finding into fixed, still open, or new. Do not post a still open finding on its line again; list it in the brief.
 6. **Look for repeats.** Read the review comments on the last few merged pull requests. A finding that repeats one of them, or that appears in two or more places in this change with no rule covering it, gets a rule candidate line (see Output).
 

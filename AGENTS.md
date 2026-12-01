@@ -16,6 +16,8 @@ Skills. Load the `SKILL.md` when its case comes up:
 | Skill | When to use it | Path |
 | --- | --- | --- |
 | `pr-review` | Every code review: checks a change against `.agents/rules` and loads the language skills below | `.agents/skills/pr-review/SKILL.md` |
+| `review-and-ship` | Every time an implementation is done, without being asked: runs the checks, reviews the new commits, pushes, opens or updates the pull request and updates the work item. The only way to push | `.agents/skills/review-and-ship/SKILL.md` |
+| `run-checks` | Running the automatic checks of this repository and acting on the result. A step of `review-and-ship`, also usable alone | `.agents/skills/run-checks/SKILL.md` |
 | `pr-fix` | Handling the comments on a pull request: judges each one, agrees with the user what to fix, fixes it and records the decisions. Also when the user only says "fix the comments" | `.agents/skills/pr-fix/SKILL.md` |
 | `plane-page-edit` | Every change to part of an existing Plane page, such as marking it Ready or fixing a line. A script makes the edit in seconds; the Plane MCP stays for new pages and whole-page rewrites | `.agents/skills/plane-page-edit/SKILL.md` |
 | `dotnet-code-review` | Reviewing C# and .NET changes | `.agents/skills/dotnet-code-review/SKILL.md` |
@@ -33,9 +35,9 @@ Skills. Load the `SKILL.md` when its case comes up:
 
 ## Code reviews
 
-- Use `$pr-review` for every code review in this repository. Quick mode runs before every push and asks whether the code is correct: the author's agent runs the checks and hunts for defects in the new commits, then fills in the line `Local review ran:` in the pull request. Full mode runs on the pull request and asks whether it is the right change and ready to merge: a fresh reviewer checks scope, placement, duplicates, rules and tests, and writes a brief for the human reviewer. It loads `$dotnet-code-review` for C# and .NET and `$javascript-code-review` for JavaScript and the Chrome Extension.
+- Use `$review-and-ship` every time an implementation is done. It runs the automatic checks with `$run-checks` (`./scripts/check.sh`), then the quick review, then pushes, opens or updates the pull request and updates the work item.
+- Use `$pr-review` for every code review in this repository. Quick mode runs before every push, as a step of `$review-and-ship`, and asks whether the code is correct: the author's agent hunts for defects in the new commits, then fills in the line `Local review ran:` in the pull request. Full mode runs on the pull request and asks whether it is the right change and ready to merge: a fresh reviewer checks scope, placement, duplicates, rules and tests, and writes a brief for the human reviewer. It loads `$dotnet-code-review` for C# and .NET and `$javascript-code-review` for JavaScript and the Chrome Extension.
 - Follow the workflow, severity levels and output format of the skills.
-- When the versioned `.githooks/pre-push` hook starts `codex review`, review exactly the base selected by that command.
 - On GitHub, the workflow `PR review` runs full mode on each pull request with the Claude GitHub Action (Opus, medium effort). It posts its findings on their lines, and keeps one review comment per pull request that shows a review is running and then holds the brief. It runs once when a pull request is opened or leaves draft; adding the label `review-again` runs it again. It needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN`, set by a person.
 - Use `$pr-fix` to handle the comments on a pull request, from the automatic review and from people. It shows a table with a proposed status for each comment (`FIX`, `SKIP`, `DEFER`, `NOT VALID`, `ASK`) and changes nothing until the user has answered. After the fixes it posts a comment on the pull request with what was fixed, rejected or deferred, and why.
 - The review never approves or merges. A person reviews every pull request.
@@ -83,7 +85,7 @@ A person moves an idea to To Do once Attila and Anca agree it will be done. If i
 
 ## Ending a step
 
-The agent stays one step ahead. Whenever it finishes a piece of work (a push, a pull request opened or merged, a page written, a decision applied), it ends that reply with:
+The agent stays one step ahead. When it finishes an implementation, it runs `$review-and-ship` before it reports. Whenever it finishes a piece of work (a push, a pull request opened or merged, a page written, a decision applied), it ends that reply with:
 
 1. **Done:** what the work produced, with links.
 2. **Where we are:** the item's path with arrows and the current step in bold, for example `Idea ✓ → Brief ✓ → **To Do** → PRD → HLD → DTD → Sub-items → Build → Review → Done`.
@@ -119,6 +121,7 @@ Work items are in Plane, project CDB. They move through the columns from left to
 ## Pull requests
 
 - Every code change goes through a pull request. Do not push to `main`.
+- An implementation is done only when `$review-and-ship` has run. Run it yourself every time you finish an implementation, a bug fix, a chore or a round of review fixes, without being asked. Never push or open a pull request any other way.
 - Name the work item in the branch and in the pull request title. The title starts with the work item and continues with a short name a person can read, for example `CDB-49 Forgot password`. The branch follows the same idea, for example `cdb-49-forgot-password`.
 - Fill in the pull request template. Do not delete its checklist.
 - When the pull request is open, move the work item to In Review. When it is merged, move it to Done.

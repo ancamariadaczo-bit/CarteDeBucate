@@ -77,8 +77,7 @@ Then stop and wait. When there are no comments to judge, say so and stop.
 The user accepts the table or overrides rows ("fix 1 and 2, skip 3"). Their answer wins over your status. A row with `ASK` needs an answer before it is touched.
 
 - Fix the agreed rows, and only those (*Stay inside the ticket*). A bug fix starts with a test that fails.
-- Before pushing, run `pr-review` in quick mode on the new commits, as before every push.
-- Push to the pull request's branch. Do not rewrite its history.
+- Ship the fixes with the skill `review-and-ship`, as after every implementation: it runs the checks, reviews the new commits, pushes to the pull request's branch and updates the description. Do not rewrite the branch's history.
 - For a deferred row, create the work item in Backlog when you can reach the tracker, and name it in the record. When you cannot, say so, so the user creates it.
 
 ### 5. Record on the pull request

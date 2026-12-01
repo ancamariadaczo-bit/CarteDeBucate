@@ -75,8 +75,7 @@ Two commands get a checkout or a worktree running:
 
 `dev-setup.sh` is safe to run again. It checks the .NET 10 SDK and the Node
 version CI uses (22), restores the packages, sets `Jwt:Key` in user secrets to
-a random value if it is missing, activates the git hooks, installs the Recipe
-Clipper dependencies and checks the HTTPS development certificate. Last, it
+a random value if it is missing, installs the Recipe Clipper dependencies and checks the HTTPS development certificate. Last, it
 picks the ports.
 
 `dev-run.sh` starts the web app in Development and prints its URL. The main
@@ -111,52 +110,35 @@ GitHub after the code is uploaded.
 
 ### Before push
 
-A local Git `pre-push` hook runs the backend checks, the same ones that run on
-every pull request:
+The agent that wrote the change runs the skill
+`review-and-ship` every time an implementation is done, and that skill is the
+only way a change is pushed. It does these steps in order:
+
+1. Checks that everything is committed.
+2. Runs the automatic checks with the skill `run-checks`.
+3. Runs the quick review with the skill `pr-review` on the new commits.
+4. Fixes the findings, and runs the checks again when the code changed.
+5. Pushes, opens or updates the pull request, and updates the work item in
+   Plane.
+
+The checks are one script, the same one that runs on every pull request:
 
 ```bash
-./scripts/check-backend.sh
+./scripts/check.sh
 ```
 
-The script checks formatting and analyzers (`dotnet format --verify-no-changes`),
-builds with warnings treated as errors and runs all .NET tests with coverage.
-When line coverage across the test projects is below the bar set in the script,
-it shows a warning but does not fail.
+It runs the backend checks (`./scripts/check-backend.sh`): formatting and
+analyzers (`dotnet format --verify-no-changes`), a build with warnings treated
+as errors, and all .NET tests with coverage. When line coverage across the test
+projects is below the bar set in the script, it shows a warning but does not
+fail; the agent then adds tests for the new code. After the backend checks it
+runs the Recipe Clipper JavaScript tests (`npm test`).
 
-It also runs the Recipe Clipper JavaScript tests:
-
-```bash
-npm test
-```
-
-After the tests pass, the hook checks whether Codex CLI is installed and logged
-in. When it is available, the hook runs a quick review with the `pr-review`
-skill for the commits that are about to be pushed. The skill checks the change
-against the rules in `.agents/rules` and uses the C# and JavaScript review
-skills for the code. The review uses the base selected from the exact local and
-remote refs supplied by Git.
-
-If Codex CLI is missing or logged out, the review is skipped and the push
-continues after the tests. If the review starts but cannot be completed, the
-push is cancelled. After the review succeeds, the hook displays the findings
-and asks for explicit confirmation before continuing with the push.
-
-To prevent a review from covering different code than the push, the hook accepts
-one clean, checked-out branch per push. Pushes containing multiple refs, a
-branch other than the current `HEAD`, uncommitted changes, or a non-fast-forward
-update are rejected. The clean-state check is repeated after the tests, review,
-and final confirmation.
-
-The hook is versioned at `.githooks/pre-push`. After cloning the repository,
-activate the versioned hooks once with:
-
-```bash
-./scripts/setup-git-hooks.sh
-```
+A person who pushes by hand runs `./scripts/check.sh` first.
 
 ### GitHub Actions
 
-After a successful push, GitHub Actions runs the backend checks and the JavaScript tests again in a clean environment. The coverage table is shown in the run summary.
+After a push, GitHub Actions runs the same script, `./scripts/check.sh`, again in a clean environment. The coverage table is shown in the run summary.
 
 Render is configured to deploy only after the CI checks pass.
 
@@ -175,7 +157,7 @@ the automatic checks, not to the reviews.
 | | Quick mode, before push | Full mode, on the pull request |
 | --- | --- | --- |
 | Question | Is this code correct? | Is this the right change, and is it ready to merge? |
-| Who runs it | The author's agent, or the `pre-push` hook through Codex | The Claude GitHub Action (Opus, medium effort), a reviewer that did not write the code |
+| Who runs it | The author's agent, as a step of `review-and-ship` | The Claude GitHub Action (Opus, medium effort), a reviewer that did not write the code |
 | Looks at | Only the new commits | The whole pull request, the work item, the rules and the rest of the repository |
 | Hunts for | Bugs, security holes, behaviour no test proves | Scope creep, wrong placement, duplicated helpers, rule breaks, weak tests, an unclear description |
 | Leaves | The line `Local review ran:` in the pull request description | Comments on the lines and a short brief for the human reviewer: verdict, what changed, what tests do not prove, findings, and a table of what is worth a look. The full detail is folded away for agents |
@@ -281,18 +263,9 @@ merged.
 
 ## Development workflow
 
-Typical workflow:
-
-```bash
-git add .
-git commit -m "Description of changes"
-git push
-```
-
-The push automatically triggers the local tests. When Codex CLI is available and
-logged in, it also runs the quick review and asks for
-confirmation. A failed test, an incomplete review that was started, or a
-rejected confirmation cancels the push before the code is sent to GitHub.
+Typical workflow: the agent commits the change, then runs the skill
+`review-and-ship`, which checks, reviews and pushes it and opens the pull
+request. See [Before push](#before-push).
 
 After the code reaches GitHub:
 
