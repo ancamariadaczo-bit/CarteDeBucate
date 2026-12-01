@@ -64,14 +64,18 @@ const missingFrom = (expected, actual) => expected.filter((h) => !actual.include
 
 // Plane's own editor attributes make up most of a page's HTML. Plane adds them back when it
 // stores the page, so dropping them keeps large pages under the size limit. colwidth is kept.
-const compact = (html) =>
-  html
+// Only attributes inside tags are touched, never page text.
+const compactTag = (tag) =>
+  tag
     .replace(/ class="[^"]*"/g, "")
     .replace(/ data-spacing-group="[a-z]+"/g, "")
     .replace(/ spellcheck="false"/g, "")
+    .replace(/ data-id="[^"]*"/g, "")
     .replace(/ style=""/g, "")
     .replace(/ colspan="1"/g, "")
     .replace(/ rowspan="1"/g, "");
+// A tag runs to the first ">" outside quotes; Plane's class values can contain ">".
+const compact = (html) => html.replace(/<[a-zA-Z](?:[^>"]|"[^"]*")*>/g, compactTag);
 
 function applyEdits(html, edits) {
   edits.forEach((edit, index) => {
@@ -112,7 +116,9 @@ if (args.save) writeFileSync(args.save, before.description_html);
 const newHtml = applyEdits(before.description_html, edits);
 const removed = missingFrom(headings(before.description_html), headings(newHtml));
 if (removed.length) fail(`edits would remove headings: ${JSON.stringify(removed)}`);
-const body = JSON.stringify({ description_html: compact(newHtml) });
+const compactHtml = compact(newHtml);
+if (text(compactHtml) !== text(newHtml)) fail("compacting would change the page text; nothing was written");
+const body = JSON.stringify({ description_html: compactHtml });
 const bodyBytes = Buffer.byteLength(body);
 if (bodyBytes > MAX_BODY_BYTES) {
   fail(`page is too large for the Plane API even after compacting (${bodyBytes} bytes, limit about ${MAX_BODY_BYTES}); use the Plane MCP`);

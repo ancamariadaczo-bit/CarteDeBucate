@@ -56,4 +56,5 @@ If it prints `ERROR`, nothing was written, unless the message says the edit was 
 ## Notes
 
 - One edit is three GETs and one PUT. Plane allows 60 requests per minute per token.
+- Plane rejects a write over about 100 KB. Before writing, the script drops the attributes Plane's editor adds by itself (classes, spacing, block ids, empty styles); Plane adds them back. A page still too large after that is refused; use the MCP. Block ids are new after an edit, so a link or comment that points at one block may stop pointing at it.
 - The workspace and project are fixed in the script (`cartedebucate`, project CDB).
