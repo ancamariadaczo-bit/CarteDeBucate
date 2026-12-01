@@ -42,6 +42,8 @@ The script needs only Node, with no packages. If `PLANE_API_KEY` is missing, it 
    node .agents/skills/plane-page-edit/plane-page-edit.mjs <page_id> <edits.json>
    ```
 
+Before you edit a page the person may have open, tell them: close the page in your browser while an agent edits it. An open page saves itself again and can undo the agent's change or blank the page name. The script's `updated_at` check cannot catch this, because the browser can save after the write.
+
 ## What the script guarantees
 
 - Each find string matches exactly once, or nothing is written.
