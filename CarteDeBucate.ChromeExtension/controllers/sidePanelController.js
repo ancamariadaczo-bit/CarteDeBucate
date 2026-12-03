@@ -238,11 +238,6 @@ export function initializeSidePanelController({
         }
     });
 
-    // Prepares the UI regarding to the state and permissions.
-    // currentRecipe == null → Edit/Print/Save hidden
-    // currentRecipe != null → Edit/Print/Save visible
-    // hasRecipe && authentication resolved && unauthenticated → Save disabled && Login visible
-    // !hasRecipe || authentication pending/authenticated → Login hidden
     function updateUi() {
         const hasRecipe = currentRecipe !== null;
 

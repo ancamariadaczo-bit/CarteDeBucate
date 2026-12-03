@@ -34,7 +34,6 @@ public class RedisRecipeCacheService : IRecipeCacheService
 
         var options = new DistributedCacheEntryOptions
         {
-            // The cached entry expires after CacheDuration period, regardless of its usage.
             AbsoluteExpirationRelativeToNow = CacheDuration,
         };
 
