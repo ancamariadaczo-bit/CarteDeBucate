@@ -11,7 +11,9 @@ This file is the same in every repository of the project. The original is in `Ca
 3. **Repeat twice, extract on the third.** A shared helper made too early guesses wrong about what is really common. Three real uses show the true shape.
 4. **Hide a lot behind a small door.** Each feature exposes a few functions and keeps the rest private. Others can then change the inside without breaking anything.
 5. **Follow the structure that is there.** Put new code where similar code already lives, and name it the same way. A consistent codebase is one you can navigate by guessing.
-6. **Names say what, comments say why.** If a name needs a comment to be understood, fix the name. Comment only what the code cannot show: a reason, a trap, a link.
+6. **Names say what, comments say why.** If a name needs a comment to be understood, fix the name. A comment must tell the reader something the code cannot show.
+   - Allowed: a reason. A trap or a known limit. A security or platform constraint. A link to the source of a choice that is not obvious. A header on a workflow or script, saying what it is for and what it needs. A label inside a long data list. A note on temporary code that names the work item which removes it.
+   - Not allowed: a comment that restates the code or the configuration. Plans, and every other mention of a work item. The history of a change, which belongs in the commit message. A doc comment that repeats the signature; a public member needs one only when it adds a fact. Text left over from a template. Commented-out code (rule 8).
 7. **No new dependency unless the design names it.** Every package is code we did not review and must keep updated. The DTD is where that choice is made, by a person.
 8. **Delete, do not keep just in case.** Dead code and commented-out code mislead readers. Git remembers everything.
 9. **Stay inside the ticket.** Do not tidy or fix nearby code in the same pull request. Report what you noticed, so the reviewer reads one change, not three.
