@@ -17,7 +17,7 @@ This file is the same in every repository of the project. The original is in `Ca
 9. **Stay inside the ticket.** Do not tidy or fix nearby code in the same pull request. Report what you noticed, so the reviewer reads one change, not three.
 10. **Fail loudly, at the edge.** Check input where it enters the system, then trust it inside. Never swallow an error silently, because a hidden failure is found by a user.
 11. **Tests prove behaviour, not lines.** Test what the code promises, through its door, so tests survive a rewrite of the inside. Every bug fix starts with a test that fails.
-12. **A pull request is small and explains itself.** One sub-item, one pull request. It says what changed, how it was verified, and where the reviewer should look hardest.
+12. **A pull request is small and explains itself.** One sub-item, one pull request. It says, briefly, what changed and how it was verified, so a person can read it before the review.
 
 ## How the rules change
 
