@@ -16,7 +16,8 @@ public static class AuthenticationRateLimitPolicies
 
 public static class AuthenticationRateLimitServiceCollectionExtensions
 {
-    public static IServiceCollection AddAuthenticationEndpointRateLimiting(this IServiceCollection services)
+    public static IServiceCollection AddAuthenticationEndpointRateLimiting(
+        this IServiceCollection services)
     {
         services.AddRateLimiter(options =>
         {
@@ -26,7 +27,9 @@ public static class AuthenticationRateLimitServiceCollectionExtensions
                 response.StatusCode = StatusCodes.Status429TooManyRequests;
                 response.ContentType = "text/plain; charset=utf-8";
 
-                await response.WriteAsync("Too many requests. Please try again later.", cancellationToken);
+                await response.WriteAsync(
+                    "Too many requests. Please try again later.",
+                    cancellationToken);
             };
 
             options.AddPolicy(
@@ -52,14 +55,18 @@ public static class AuthenticationRateLimitServiceCollectionExtensions
         return services;
     }
 
-    private static RateLimitPartition<string> CreateIpPolicy(HttpContext context, int permitLimit, TimeSpan window)
+    private static RateLimitPartition<string> CreateIpPolicy(
+        HttpContext context,
+        int permitLimit,
+        TimeSpan window)
     {
         return RateLimitPartition.GetFixedWindowLimiter(
             GetClientIpPartitionKey(context),
             _ => CreateFixedWindowOptions(permitLimit, window));
     }
 
-    private static RateLimitPartition<string> CreateEmailChangePolicy(HttpContext context)
+    private static RateLimitPartition<string> CreateEmailChangePolicy(
+        HttpContext context)
     {
         string? userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         string partitionKey = string.IsNullOrWhiteSpace(userId)
@@ -71,7 +78,8 @@ public static class AuthenticationRateLimitServiceCollectionExtensions
             _ => CreateFixedWindowOptions(3, TimeSpan.FromHours(1)));
     }
 
-    private static RateLimitPartition<string> CreatePasswordChangePolicy(HttpContext context)
+    private static RateLimitPartition<string> CreatePasswordChangePolicy(
+        HttpContext context)
     {
         string? userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         string partitionKey = string.IsNullOrWhiteSpace(userId)
@@ -83,7 +91,9 @@ public static class AuthenticationRateLimitServiceCollectionExtensions
             _ => CreateFixedWindowOptions(5, TimeSpan.FromHours(1)));
     }
 
-    private static FixedWindowRateLimiterOptions CreateFixedWindowOptions(int permitLimit, TimeSpan window)
+    private static FixedWindowRateLimiterOptions CreateFixedWindowOptions(
+        int permitLimit,
+        TimeSpan window)
     {
         return new FixedWindowRateLimiterOptions
         {
