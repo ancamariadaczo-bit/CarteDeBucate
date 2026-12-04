@@ -307,6 +307,50 @@ public class DatabaseUserRepositoryTests
         });
     }
 
+    [Fact]
+    public void UpdatePassword_WhenItSucceeds_ShouldRevokeOnlyOpenPasswordResetLinks()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            User user = CreateUser("anca@example.com");
+            repository.Add(user);
+            InsertActiveToken(databasePath, user.Id, EmailTokenPurpose.PasswordReset, 1);
+            InsertActiveToken(databasePath, user.Id, EmailTokenPurpose.EmailChangeVerification, 2);
+
+            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+                user.Id,
+                user.PasswordHash,
+                user.PasswordSalt,
+                "replacement-hash",
+                "replacement-salt"));
+
+            Assert.True(wasUpdated);
+            Assert.True(IsTokenRevoked(databasePath, 1));
+            Assert.False(IsTokenRevoked(databasePath, 2));
+        });
+    }
+
+    [Fact]
+    public void UpdatePassword_WhenItFails_ShouldKeepOpenPasswordResetLinks()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            User user = CreateUser("anca@example.com");
+            repository.Add(user);
+            InsertActiveToken(databasePath, user.Id, EmailTokenPurpose.PasswordReset, 1);
+
+            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+                user.Id,
+                "stale-hash",
+                user.PasswordSalt,
+                "replacement-hash",
+                "replacement-salt"));
+
+            Assert.False(wasUpdated);
+            Assert.False(IsTokenRevoked(databasePath, 1));
+        });
+    }
+
     private static User CreateUser(string email)
     {
         return new User
@@ -370,6 +414,47 @@ public class DatabaseUserRepositoryTests
                 File.Delete(databasePath);
             }
         }
+    }
+
+    private static void InsertActiveToken(
+        string databasePath,
+        int userId,
+        EmailTokenPurpose purpose,
+        byte marker)
+    {
+        byte[] tokenHash = new byte[32];
+        tokenHash[0] = marker;
+        DateTime now = DateTime.UtcNow;
+
+        using SqliteConnection connection = new SqliteConnection($"Data Source={databasePath}");
+        connection.Open();
+
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO UserEmailTokens (
+                UserId, Purpose, TokenHash, TargetEmail, Culture, CreatedAtUtc, ExpiresAtUtc)
+            VALUES (@UserId, @Purpose, @TokenHash, 'anca@example.com', 'ro-RO', @CreatedAtUtc, @ExpiresAtUtc);
+            """;
+        command.Parameters.AddWithValue("@UserId", userId);
+        command.Parameters.AddWithValue("@Purpose", (int)purpose);
+        command.Parameters.AddWithValue("@TokenHash", tokenHash);
+        command.Parameters.AddWithValue("@CreatedAtUtc", now.ToString("O"));
+        command.Parameters.AddWithValue("@ExpiresAtUtc", now.AddHours(1).ToString("O"));
+        command.ExecuteNonQuery();
+    }
+
+    private static bool IsTokenRevoked(string databasePath, byte marker)
+    {
+        byte[] tokenHash = new byte[32];
+        tokenHash[0] = marker;
+
+        using SqliteConnection connection = new SqliteConnection($"Data Source={databasePath}");
+        connection.Open();
+
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "SELECT RevokedAtUtc FROM UserEmailTokens WHERE TokenHash = @TokenHash;";
+        command.Parameters.AddWithValue("@TokenHash", tokenHash);
+        return command.ExecuteScalar() is string;
     }
 
     private static void SetSecurityVersion(string databasePath, int userId, long securityVersion)

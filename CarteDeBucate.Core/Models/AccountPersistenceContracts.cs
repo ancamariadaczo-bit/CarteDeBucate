@@ -114,3 +114,42 @@ public sealed record EmailChangeConfirmationResult(
     EmailChangeConfirmationResultCode Code,
     string? PreviousEmail = null,
     string? NewEmail = null);
+
+public sealed record PasswordResetRequest(string Email, EmailTokenIssuance Token);
+
+public enum PasswordResetRequestResultCode
+{
+    Issued,
+    NotEligible,
+    Cooldown,
+    DailyLimit
+}
+
+public sealed record PasswordResetRequestResult(PasswordResetRequestResultCode Code);
+
+public enum PasswordResetReviewResultCode
+{
+    Valid,
+    InvalidToken,
+    ExpiredToken
+}
+
+public sealed record PasswordResetReviewResult(PasswordResetReviewResultCode Code);
+
+public sealed record PasswordResetConfirmation(
+    byte[] TokenHash,
+    string PasswordHash,
+    string PasswordSalt,
+    DateTime ConfirmedAtUtc);
+
+public enum PasswordResetConfirmationResultCode
+{
+    Success,
+    InvalidToken,
+    ExpiredToken
+}
+
+public sealed record PasswordResetConfirmationResult(
+    PasswordResetConfirmationResultCode Code,
+    string? Email = null,
+    string? Culture = null);

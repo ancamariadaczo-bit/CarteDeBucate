@@ -33,6 +33,14 @@ public class AccountControllerTests
         nameof(AccountController.VerifyEmail),
         typeof(VerifyEmailViewModel),
         AuthenticationRateLimitPolicies.EmailVerification)]
+    [InlineData(
+        nameof(AccountController.ForgotPassword),
+        typeof(ForgotPasswordViewModel),
+        AuthenticationRateLimitPolicies.PasswordResetRequest)]
+    [InlineData(
+        nameof(AccountController.ResetPassword),
+        typeof(ResetPasswordViewModel),
+        AuthenticationRateLimitPolicies.PasswordResetConfirmation)]
     public void AuthenticationPostActions_ShouldUseExpectedRateLimitPolicy(
         string actionName,
         Type modelType,
@@ -640,6 +648,306 @@ public class AccountControllerTests
         Assert.False(httpAuthenticationService.SignOutWasCalled);
     }
 
+    [Fact]
+    public void ResetPasswordGet_ShouldNotUseRateLimitPolicy()
+    {
+        MethodInfo action = typeof(AccountController).GetMethod(
+            nameof(AccountController.ResetPassword),
+            [typeof(string)])!;
+
+        Assert.Empty(action.GetCustomAttributes<EnableRateLimitingAttribute>());
+    }
+
+    [Theory]
+    [InlineData(nameof(AccountController.ForgotPassword), typeof(ForgotPasswordViewModel))]
+    [InlineData(nameof(AccountController.ResetPassword), typeof(ResetPasswordViewModel))]
+    public void PasswordResetPostActions_ShouldBeAnonymousAndAntiForgeryProtected(
+        string actionName,
+        Type modelType)
+    {
+        MethodInfo action = typeof(AccountController).GetMethod(actionName, [modelType])!;
+
+        Assert.Single(action.GetCustomAttributes<AllowAnonymousAttribute>());
+        Assert.Single(action.GetCustomAttributes<HttpPostAttribute>());
+        Assert.Single(action.GetCustomAttributes<ValidateAntiForgeryTokenAttribute>());
+    }
+
+    [Fact]
+    public void ForgotPasswordGet_ShouldReturnEmptyModel()
+    {
+        AccountController controller = CreateController(new FakeAuthenticationService());
+
+        IActionResult result = controller.ForgotPassword();
+
+        ViewResult viewResult = Assert.IsType<ViewResult>(result);
+        Assert.IsType<ForgotPasswordViewModel>(viewResult.Model);
+    }
+
+    [Fact]
+    public void ForgotPasswordGet_WhenUserIsAuthenticated_ShouldRedirectToRecipes()
+    {
+        AccountController controller = CreateController(
+            new FakeAuthenticationService(),
+            user: CreateAuthenticatedUser());
+
+        IActionResult result = controller.ForgotPassword();
+
+        RedirectToActionResult redirectResult = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(RecipesController.Index), redirectResult.ActionName);
+        Assert.Equal("Recipes", redirectResult.ControllerName);
+    }
+
+    [Fact]
+    public async Task ForgotPasswordPost_WithInvalidModel_ShouldNotCallService()
+    {
+        FakeAccountPasswordResetService resetService = new();
+        AccountController controller = CreateController(
+            new FakeAuthenticationService(),
+            passwordResetService: resetService);
+        ForgotPasswordViewModel model = new();
+        controller.ModelState.AddModelError(
+            nameof(ForgotPasswordViewModel.Email),
+            "Adresa de e-mail este obligatorie.");
+
+        IActionResult result = await controller.ForgotPassword(model);
+
+        ViewResult viewResult = Assert.IsType<ViewResult>(result);
+        Assert.Same(model, viewResult.Model);
+        Assert.Null(resetService.RequestInput);
+    }
+
+    [Theory]
+    [InlineData(AccountPasswordResetRequestResultCode.Sent)]
+    [InlineData(AccountPasswordResetRequestResultCode.InvalidEmail)]
+    [InlineData(AccountPasswordResetRequestResultCode.NotEligible)]
+    [InlineData(AccountPasswordResetRequestResultCode.Cooldown)]
+    [InlineData(AccountPasswordResetRequestResultCode.DailyLimit)]
+    [InlineData(AccountPasswordResetRequestResultCode.DeliveryFailed)]
+    public async Task ForgotPasswordPost_ShouldReturnTheSameResponseForEveryOutcome(
+        AccountPasswordResetRequestResultCode resultCode)
+    {
+        FakeAccountPasswordResetService resetService = new()
+        {
+            RequestResult = new AccountPasswordResetRequestResult(resultCode)
+        };
+        AccountController controller = CreateController(
+            new FakeAuthenticationService(),
+            passwordResetService: resetService);
+
+        IActionResult result = await controller.ForgotPassword(
+            new ForgotPasswordViewModel { Email = "anca@example.com" });
+
+        RedirectToActionResult redirectResult = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(AccountController.ForgotPasswordSent), redirectResult.ActionName);
+        Assert.Null(redirectResult.RouteValues);
+        Assert.Equal("anca@example.com", resetService.RequestInput?.Email);
+    }
+
+    [Fact]
+    public void ResetPasswordGet_WithValidToken_ShouldShowTheFormWithPrivateHeaders()
+    {
+        FakeAccountPasswordResetService resetService = new();
+        AccountController controller = CreateController(
+            new FakeAuthenticationService(),
+            passwordResetService: resetService);
+
+        IActionResult result = controller.ResetPassword("raw-token");
+
+        ViewResult viewResult = Assert.IsType<ViewResult>(result);
+        ResetPasswordViewModel model = Assert.IsType<ResetPasswordViewModel>(viewResult.Model);
+        Assert.Equal("raw-token", model.Token);
+        Assert.Equal("raw-token", resetService.ReviewedToken);
+        Assert.Null(resetService.ConfirmationInput);
+        AssertResetPasswordPageHeaders(controller);
+    }
+
+    [Fact]
+    public void ResetPasswordGet_WhenUserIsAuthenticated_ShouldStillShowTheForm()
+    {
+        AccountController controller = CreateController(
+            new FakeAuthenticationService(),
+            user: CreateAuthenticatedUser());
+
+        IActionResult result = controller.ResetPassword("raw-token");
+
+        Assert.IsType<ResetPasswordViewModel>(Assert.IsType<ViewResult>(result).Model);
+    }
+
+    [Theory]
+    [InlineData(
+        AccountPasswordResetReviewResultCode.InvalidToken,
+        nameof(AccountController.PasswordResetInvalid))]
+    [InlineData(
+        AccountPasswordResetReviewResultCode.ExpiredToken,
+        nameof(AccountController.PasswordResetExpired))]
+    public void ResetPasswordGet_WithUnusableToken_ShouldRedirectWithoutTokenDetails(
+        AccountPasswordResetReviewResultCode resultCode,
+        string expectedAction)
+    {
+        FakeAccountPasswordResetService resetService = new()
+        {
+            ReviewResult = new AccountPasswordResetReviewResult(resultCode)
+        };
+        AccountController controller = CreateController(
+            new FakeAuthenticationService(),
+            passwordResetService: resetService);
+
+        IActionResult result = controller.ResetPassword("raw-token");
+
+        RedirectToActionResult redirectResult = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(expectedAction, redirectResult.ActionName);
+        Assert.Null(redirectResult.RouteValues);
+    }
+
+    [Fact]
+    public async Task ResetPasswordPost_WhenItSucceeds_ShouldRedirectToDoneWithoutSigningIn()
+    {
+        FakeAccountPasswordResetService resetService = new();
+        TestHttpAuthenticationService httpAuthenticationService = new();
+        AccountController controller = CreateController(
+            new FakeAuthenticationService(),
+            httpAuthenticationService: httpAuthenticationService,
+            passwordResetService: resetService);
+
+        IActionResult result = await controller.ResetPassword(CreateResetPasswordModel());
+
+        RedirectToActionResult redirectResult = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(AccountController.PasswordResetDone), redirectResult.ActionName);
+        Assert.Null(redirectResult.RouteValues);
+        Assert.Equal("raw-token", resetService.ConfirmationInput?.Token);
+        Assert.Equal("a-secure-password", resetService.ConfirmationInput?.Password);
+        Assert.Equal("a-secure-password", resetService.ConfirmationInput?.PasswordConfirmation);
+        Assert.False(httpAuthenticationService.SignInWasCalled);
+    }
+
+    [Theory]
+    [InlineData(
+        AccountPasswordResetConfirmationResultCode.InvalidToken,
+        nameof(AccountController.PasswordResetInvalid))]
+    [InlineData(
+        AccountPasswordResetConfirmationResultCode.ExpiredToken,
+        nameof(AccountController.PasswordResetExpired))]
+    public async Task ResetPasswordPost_WhenTheTokenIsRejected_ShouldRedirect(
+        AccountPasswordResetConfirmationResultCode resultCode,
+        string expectedAction)
+    {
+        FakeAccountPasswordResetService resetService = new()
+        {
+            ConfirmationResult = new AccountPasswordResetConfirmationResult(resultCode)
+        };
+        AccountController controller = CreateController(
+            new FakeAuthenticationService(),
+            passwordResetService: resetService);
+
+        IActionResult result = await controller.ResetPassword(CreateResetPasswordModel());
+
+        RedirectToActionResult redirectResult = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(expectedAction, redirectResult.ActionName);
+        Assert.Null(redirectResult.RouteValues);
+    }
+
+    [Theory]
+    [InlineData(
+        AccountPasswordResetConfirmationResultCode.PasswordRequired,
+        nameof(ResetPasswordViewModel.Password))]
+    [InlineData(
+        AccountPasswordResetConfirmationResultCode.PasswordTooShort,
+        nameof(ResetPasswordViewModel.Password))]
+    [InlineData(
+        AccountPasswordResetConfirmationResultCode.PasswordConfirmationRequired,
+        nameof(ResetPasswordViewModel.ConfirmPassword))]
+    [InlineData(
+        AccountPasswordResetConfirmationResultCode.PasswordConfirmationMismatch,
+        nameof(ResetPasswordViewModel.ConfirmPassword))]
+    public async Task ResetPasswordPost_WhenThePasswordIsRejected_ShouldShowTheFormAgainWithTheToken(
+        AccountPasswordResetConfirmationResultCode resultCode,
+        string expectedField)
+    {
+        FakeAccountPasswordResetService resetService = new()
+        {
+            ConfirmationResult = new AccountPasswordResetConfirmationResult(resultCode)
+        };
+        AccountController controller = CreateController(
+            new FakeAuthenticationService(),
+            passwordResetService: resetService);
+        ResetPasswordViewModel model = CreateResetPasswordModel();
+
+        IActionResult result = await controller.ResetPassword(model);
+
+        ViewResult viewResult = Assert.IsType<ViewResult>(result);
+        Assert.Same(model, viewResult.Model);
+        Assert.Equal("raw-token", model.Token);
+        Assert.True(controller.ModelState.ContainsKey(expectedField));
+        AssertResetPasswordPageHeaders(controller);
+    }
+
+    [Fact]
+    public async Task ResetPasswordPost_WithInvalidModel_ShouldShowTheFormAgainWithoutCallingTheService()
+    {
+        FakeAccountPasswordResetService resetService = new();
+        AccountController controller = CreateController(
+            new FakeAuthenticationService(),
+            passwordResetService: resetService);
+        ResetPasswordViewModel model = CreateResetPasswordModel();
+        controller.ModelState.AddModelError(
+            nameof(ResetPasswordViewModel.Password),
+            "Parola este obligatorie.");
+
+        IActionResult result = await controller.ResetPassword(model);
+
+        ViewResult viewResult = Assert.IsType<ViewResult>(result);
+        Assert.Same(model, viewResult.Model);
+        Assert.Null(resetService.ConfirmationInput);
+        AssertResetPasswordPageHeaders(controller);
+    }
+
+    [Fact]
+    public async Task ResetPasswordPost_WithoutToken_ShouldRedirectToInvalid()
+    {
+        FakeAccountPasswordResetService resetService = new();
+        AccountController controller = CreateController(
+            new FakeAuthenticationService(),
+            passwordResetService: resetService);
+        ResetPasswordViewModel model = CreateResetPasswordModel();
+        model.Token = string.Empty;
+
+        IActionResult result = await controller.ResetPassword(model);
+
+        RedirectToActionResult redirectResult = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(AccountController.PasswordResetInvalid), redirectResult.ActionName);
+        Assert.Null(resetService.ConfirmationInput);
+    }
+
+    [Fact]
+    public void PasswordResetStaticPages_ShouldReturnViewsWithoutModels()
+    {
+        AccountController controller = CreateController(new FakeAuthenticationService());
+
+        Assert.Null(Assert.IsType<ViewResult>(controller.ForgotPasswordSent()).Model);
+        Assert.Null(Assert.IsType<ViewResult>(controller.PasswordResetDone()).Model);
+        Assert.Null(Assert.IsType<ViewResult>(controller.PasswordResetExpired()).Model);
+        Assert.Null(Assert.IsType<ViewResult>(controller.PasswordResetInvalid()).Model);
+    }
+
+    private static ResetPasswordViewModel CreateResetPasswordModel()
+    {
+        return new ResetPasswordViewModel
+        {
+            Token = "raw-token",
+            Password = "a-secure-password",
+            ConfirmPassword = "a-secure-password"
+        };
+    }
+
+    private static void AssertResetPasswordPageHeaders(AccountController controller)
+    {
+        IHeaderDictionary headers = controller.Response.Headers;
+        Assert.Equal("no-referrer", headers["Referrer-Policy"].ToString());
+        Assert.Equal("no-cache, no-store", headers.CacheControl.ToString());
+        Assert.Equal("no-cache", headers.Pragma.ToString());
+        Assert.Equal("noindex, nofollow", headers["X-Robots-Tag"].ToString());
+    }
+
     private static LoginViewModel CreateLoginModel()
     {
         return new LoginViewModel
@@ -697,7 +1005,8 @@ public class AccountControllerTests
         FakeAccountRegistrationService? registrationService = null,
         TestHttpAuthenticationService? httpAuthenticationService = null,
         ClaimsPrincipal? user = null,
-        IGlobalSessionInvalidationService? invalidationService = null)
+        IGlobalSessionInvalidationService? invalidationService = null,
+        FakeAccountPasswordResetService? passwordResetService = null)
     {
         ServiceCollection services = new ServiceCollection();
         httpAuthenticationService ??= new TestHttpAuthenticationService();
@@ -712,6 +1021,7 @@ public class AccountControllerTests
         AccountController controller = new AccountController(
             authenticationService,
             registrationService ?? new FakeAccountRegistrationService(),
+            passwordResetService ?? new FakeAccountPasswordResetService(),
             invalidationService ?? new FakeGlobalSessionInvalidationService(),
             NullLogger<AccountController>.Instance)
         {

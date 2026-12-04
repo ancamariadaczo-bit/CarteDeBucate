@@ -128,7 +128,10 @@ public class DatabaseUserRepository : IUserRepository
         using var connection = new SqliteConnection(_connectionString);
         connection.Open();
 
+        using var transaction = connection.BeginTransaction();
+
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             UPDATE Users
             SET PasswordHash = $passwordHash,
@@ -143,7 +146,29 @@ public class DatabaseUserRepository : IUserRepository
         command.Parameters.AddWithValue("$passwordHash", update.ReplacementPasswordHash);
         command.Parameters.AddWithValue("$passwordSalt", update.ReplacementPasswordSalt);
 
-        return command.ExecuteNonQuery() == 1;
+        if (command.ExecuteNonQuery() != 1)
+        {
+            transaction.Rollback();
+            return false;
+        }
+
+        using var revokeCommand = connection.CreateCommand();
+        revokeCommand.Transaction = transaction;
+        revokeCommand.CommandText = """
+            UPDATE UserEmailTokens
+            SET RevokedAtUtc = $revokedAtUtc
+            WHERE UserId = $userId
+              AND Purpose = $purpose
+              AND UsedAtUtc IS NULL
+              AND RevokedAtUtc IS NULL;
+        """;
+        revokeCommand.Parameters.AddWithValue("$revokedAtUtc", DateTime.UtcNow.ToString("O"));
+        revokeCommand.Parameters.AddWithValue("$userId", update.UserId);
+        revokeCommand.Parameters.AddWithValue("$purpose", (int)EmailTokenPurpose.PasswordReset);
+        revokeCommand.ExecuteNonQuery();
+
+        transaction.Commit();
+        return true;
     }
 
     public bool UpdatePreferredCulture(int userId, string preferredCulture)

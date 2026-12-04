@@ -110,4 +110,22 @@
   <data name="EmailChangeCompleted_Login" xml:space="preserve"><value>Log in</value></data>
   <data name="Culture_English" xml:space="preserve"><value>English</value></data>
   <data name="Culture_Romanian" xml:space="preserve"><value>Romanian</value></data>
+  <data name="Login_ForgotPassword" xml:space="preserve"><value>Forgot your password?</value></data>
+  <data name="ForgotPassword_Title" xml:space="preserve"><value>Reset your password</value></data>
+  <data name="ForgotPassword_Description" xml:space="preserve"><value>Enter the email address of your account. We will send you a link to choose a new password.</value></data>
+  <data name="ForgotPassword_Action" xml:space="preserve"><value>Send reset link</value></data>
+  <data name="ForgotPasswordSent_Title" xml:space="preserve"><value>Check your email</value></data>
+  <data name="ForgotPasswordSent_Description" xml:space="preserve"><value>If an account exists for this address, we have sent a link to reset the password.</value></data>
+  <data name="ForgotPasswordSent_Hint" xml:space="preserve"><value>The link works for 1 hour and only once. Check your spam folder too.</value></data>
+  <data name="ResetPassword_Title" xml:space="preserve"><value>Choose a new password</value></data>
+  <data name="ResetPassword_Description" xml:space="preserve"><value>Your new password replaces the old one. You will be signed out on every device.</value></data>
+  <data name="ResetPassword_NewPassword" xml:space="preserve"><value>New password</value></data>
+  <data name="ResetPassword_Action" xml:space="preserve"><value>Save password</value></data>
+  <data name="PasswordResetDone_Title" xml:space="preserve"><value>Password changed</value></data>
+  <data name="PasswordResetDone_Description" xml:space="preserve"><value>You can now log in with your new password.</value></data>
+  <data name="PasswordResetExpired_Title" xml:space="preserve"><value>Reset link expired</value></data>
+  <data name="PasswordResetExpired_Description" xml:space="preserve"><value>This reset link has expired. You can ask for a new one.</value></data>
+  <data name="PasswordResetInvalid_Title" xml:space="preserve"><value>Invalid reset link</value></data>
+  <data name="PasswordResetInvalid_Description" xml:space="preserve"><value>This link is not valid. It may have been used already, or a newer link was requested.</value></data>
+  <data name="PasswordReset_RequestNewLink" xml:space="preserve"><value>Ask for a new link</value></data>
 </root>

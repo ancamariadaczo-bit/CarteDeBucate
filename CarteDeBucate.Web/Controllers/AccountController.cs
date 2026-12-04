@@ -14,17 +14,20 @@ public class AccountController : Controller
 {
     private readonly IAuthenticationService _authenticationService;
     private readonly IAccountRegistrationService _accountRegistrationService;
+    private readonly IAccountPasswordResetService _accountPasswordResetService;
     private readonly IGlobalSessionInvalidationService _globalSessionInvalidationService;
     private readonly ILogger<AccountController> _logger;
 
     public AccountController(
         IAuthenticationService authenticationService,
         IAccountRegistrationService accountRegistrationService,
+        IAccountPasswordResetService accountPasswordResetService,
         IGlobalSessionInvalidationService globalSessionInvalidationService,
         ILogger<AccountController> logger)
     {
         _authenticationService = authenticationService;
         _accountRegistrationService = accountRegistrationService;
+        _accountPasswordResetService = accountPasswordResetService;
         _globalSessionInvalidationService = globalSessionInvalidationService;
         _logger = logger;
     }
@@ -247,6 +250,167 @@ public class AccountController : Controller
     public IActionResult EmailChanged()
     {
         return View();
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult ForgotPassword()
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return RedirectToAction(nameof(RecipesController.Index), "Recipes");
+        }
+
+        return View(new ForgotPasswordViewModel());
+    }
+
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting(AuthenticationRateLimitPolicies.PasswordResetRequest)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        AccountPasswordResetRequestResult result = await _accountPasswordResetService.RequestAsync(
+            new AccountPasswordResetRequestInput(model.Email, CultureInfo.CurrentUICulture.Name),
+            HttpContext.RequestAborted);
+
+        if (result.Code == AccountPasswordResetRequestResultCode.DeliveryFailed)
+        {
+            _logger.LogWarning("Password reset link was issued, but email delivery failed");
+        }
+        else
+        {
+            _logger.LogInformation("Password reset request completed");
+        }
+
+        // Every outcome looks the same, so the page never reveals whether an account exists.
+        return RedirectToAction(nameof(ForgotPasswordSent));
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult ForgotPasswordSent()
+    {
+        return View();
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult ResetPassword(string? token)
+    {
+        SetResetPasswordPageHeaders();
+
+        AccountPasswordResetReviewResult result = _accountPasswordResetService.Review(token);
+
+        return result.Code switch
+        {
+            AccountPasswordResetReviewResultCode.Valid =>
+                View(new ResetPasswordViewModel { Token = token! }),
+            AccountPasswordResetReviewResultCode.ExpiredToken =>
+                RedirectToAction(nameof(PasswordResetExpired)),
+            AccountPasswordResetReviewResultCode.InvalidToken =>
+                RedirectToAction(nameof(PasswordResetInvalid)),
+            _ => throw new InvalidOperationException(
+                $"Unexpected password reset review result: {result.Code}.")
+        };
+    }
+
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting(AuthenticationRateLimitPolicies.PasswordResetConfirmation)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+    {
+        if (string.IsNullOrWhiteSpace(model.Token))
+        {
+            return RedirectToAction(nameof(PasswordResetInvalid));
+        }
+
+        if (!ModelState.IsValid)
+        {
+            SetResetPasswordPageHeaders();
+            return View(model);
+        }
+
+        AccountPasswordResetConfirmationResult result = await _accountPasswordResetService.ConfirmAsync(
+            new AccountPasswordResetConfirmationInput(
+                model.Token,
+                model.Password,
+                model.ConfirmPassword),
+            HttpContext.RequestAborted);
+
+        switch (result.Code)
+        {
+            case AccountPasswordResetConfirmationResultCode.Success:
+                _logger.LogInformation("Password reset completed");
+                return RedirectToAction(nameof(PasswordResetDone));
+            case AccountPasswordResetConfirmationResultCode.ExpiredToken:
+                return RedirectToAction(nameof(PasswordResetExpired));
+            case AccountPasswordResetConfirmationResultCode.InvalidToken:
+                return RedirectToAction(nameof(PasswordResetInvalid));
+            default:
+                AddResetPasswordValidationError(result.Code);
+                SetResetPasswordPageHeaders();
+                return View(model);
+        }
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult PasswordResetDone()
+    {
+        return View();
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult PasswordResetExpired()
+    {
+        return View();
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult PasswordResetInvalid()
+    {
+        return View();
+    }
+
+    // The page URL carries the reset token, so it must not leak through referrers, caches or search engines.
+    private void SetResetPasswordPageHeaders()
+    {
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        Response.Headers.CacheControl = "no-cache, no-store";
+        Response.Headers.Pragma = "no-cache";
+        Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+    }
+
+    private void AddResetPasswordValidationError(
+        AccountPasswordResetConfirmationResultCode resultCode)
+    {
+        (string field, string message) = resultCode switch
+        {
+            AccountPasswordResetConfirmationResultCode.PasswordRequired =>
+                (nameof(ResetPasswordViewModel.Password), ValidationMessages.PasswordRequired),
+            AccountPasswordResetConfirmationResultCode.PasswordTooShort =>
+                (nameof(ResetPasswordViewModel.Password),
+                    ValidationMessages.RegistrationPasswordLength),
+            AccountPasswordResetConfirmationResultCode.PasswordConfirmationRequired =>
+                (nameof(ResetPasswordViewModel.ConfirmPassword),
+                    ValidationMessages.ConfirmPasswordRequired),
+            AccountPasswordResetConfirmationResultCode.PasswordConfirmationMismatch =>
+                (nameof(ResetPasswordViewModel.ConfirmPassword),
+                    ValidationMessages.PasswordMismatch),
+            _ => throw new InvalidOperationException(
+                $"Unexpected password reset result: {resultCode}.")
+        };
+
+        ModelState.AddModelError(field, message);
     }
 
     private void AddRegistrationValidationError(

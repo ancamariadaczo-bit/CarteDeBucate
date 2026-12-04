@@ -669,6 +669,311 @@ public class DatabaseAccountRepositoryTests
         });
     }
 
+    [Fact]
+    public void ConfirmEmailChange_ShouldRevokeActivePasswordResetTokens()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            int userId = repository.Register(CreateRequest("anca@example.com", 1)).UserId!.Value;
+            repository.RequestPasswordReset(CreateResetRequest("anca@example.com", 2, now));
+            repository.RequestEmailChange(
+                userId,
+                CreateEmailChangeToken("new-address@example.com", 3, now));
+
+            repository.ConfirmEmailChange(userId, CreateTokenHash(3), now);
+
+            Assert.NotNull(ReadTokenRevokedAtUtc(databasePath, CreateTokenHash(2)));
+        });
+    }
+
+    [Fact]
+    public void RequestPasswordReset_ForUnknownEmail_ShouldNotIssueAToken()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            PasswordResetRequestResult result = repository.RequestPasswordReset(
+                CreateResetRequest("unknown@example.com", 1, DateTime.UtcNow));
+
+            Assert.Equal(PasswordResetRequestResultCode.NotEligible, result.Code);
+            Assert.False(TokenExists(databasePath, CreateTokenHash(1)));
+        });
+    }
+
+    [Fact]
+    public void RequestPasswordReset_ForUnverifiedUser_ShouldIssueATokenForTheStoredEmail()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            repository.Register(CreateRequest("anca@example.com", 1));
+
+            PasswordResetRequestResult result = repository.RequestPasswordReset(
+                CreateResetRequest(" Anca@Example.com ", 2, DateTime.UtcNow));
+
+            Assert.Equal(PasswordResetRequestResultCode.Issued, result.Code);
+            Assert.Equal("anca@example.com", ReadTokenTargetEmail(databasePath, CreateTokenHash(2)));
+            Assert.Null(ReadTokenRevokedAtUtc(databasePath, CreateTokenHash(1)));
+        });
+    }
+
+    [Fact]
+    public void RequestPasswordReset_ForVerifiedUser_ShouldIssueAToken()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            repository.Register(CreateRequest("anca@example.com", 1));
+            repository.ConfirmRegistrationEmail(CreateTokenHash(1), now);
+
+            PasswordResetRequestResult result = repository.RequestPasswordReset(
+                CreateResetRequest("anca@example.com", 2, now));
+
+            Assert.Equal(PasswordResetRequestResultCode.Issued, result.Code);
+            Assert.True(TokenExists(databasePath, CreateTokenHash(2)));
+        });
+    }
+
+    [Fact]
+    public void RequestPasswordReset_ShouldRevokeThePreviousResetToken()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            repository.Register(CreateRequest("anca@example.com", 1));
+            repository.RequestPasswordReset(
+                CreateResetRequest("anca@example.com", 2, now.AddMinutes(-2)));
+
+            PasswordResetRequestResult result = repository.RequestPasswordReset(
+                CreateResetRequest("anca@example.com", 3, now));
+
+            Assert.Equal(PasswordResetRequestResultCode.Issued, result.Code);
+            Assert.NotNull(ReadTokenRevokedAtUtc(databasePath, CreateTokenHash(2)));
+            Assert.Null(ReadTokenRevokedAtUtc(databasePath, CreateTokenHash(3)));
+            Assert.Equal(
+                PasswordResetReviewResultCode.InvalidToken,
+                repository.ReviewPasswordReset(CreateTokenHash(2), now).Code);
+        });
+    }
+
+    [Fact]
+    public void RequestPasswordReset_WhenWithinCooldown_ShouldKeepThePreviousToken()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            repository.Register(CreateRequest("anca@example.com", 1));
+            repository.RequestPasswordReset(
+                CreateResetRequest("anca@example.com", 2, now.AddSeconds(-30)));
+
+            PasswordResetRequestResult result = repository.RequestPasswordReset(
+                CreateResetRequest("anca@example.com", 3, now));
+
+            Assert.Equal(PasswordResetRequestResultCode.Cooldown, result.Code);
+            Assert.Null(ReadTokenRevokedAtUtc(databasePath, CreateTokenHash(2)));
+            Assert.False(TokenExists(databasePath, CreateTokenHash(3)));
+        });
+    }
+
+    [Fact]
+    public void RequestPasswordReset_WhenDailyLimitIsReached_ShouldKeepTheLastToken()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            repository.Register(CreateRequest("anca@example.com", 1));
+
+            for (byte marker = 2; marker <= 6; marker++)
+            {
+                PasswordResetRequestResult issued = repository.RequestPasswordReset(
+                    CreateResetRequest("anca@example.com", marker, now.AddMinutes(-20 + marker * 2)));
+                Assert.Equal(PasswordResetRequestResultCode.Issued, issued.Code);
+            }
+
+            PasswordResetRequestResult result = repository.RequestPasswordReset(
+                CreateResetRequest("anca@example.com", 7, now));
+
+            Assert.Equal(PasswordResetRequestResultCode.DailyLimit, result.Code);
+            Assert.Null(ReadTokenRevokedAtUtc(databasePath, CreateTokenHash(6)));
+            Assert.False(TokenExists(databasePath, CreateTokenHash(7)));
+        });
+    }
+
+    [Fact]
+    public void ReviewPasswordReset_WithValidToken_ShouldNotConsumeIt()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            repository.Register(CreateRequest("anca@example.com", 1));
+            repository.RequestPasswordReset(CreateResetRequest("anca@example.com", 2, now));
+
+            PasswordResetReviewResult result = repository.ReviewPasswordReset(CreateTokenHash(2), now);
+
+            Assert.Equal(PasswordResetReviewResultCode.Valid, result.Code);
+            Assert.Null(ReadTokenUsedAtUtc(databasePath, CreateTokenHash(2)));
+        });
+    }
+
+    [Fact]
+    public void ReviewPasswordReset_WithExpiredToken_ShouldReturnExpired()
+    {
+        WithRepository((repository, _) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            repository.Register(CreateRequest("anca@example.com", 1));
+            repository.RequestPasswordReset(CreateResetRequest("anca@example.com", 2, now));
+
+            PasswordResetReviewResult result =
+                repository.ReviewPasswordReset(CreateTokenHash(2), now.AddHours(2));
+
+            Assert.Equal(PasswordResetReviewResultCode.ExpiredToken, result.Code);
+        });
+    }
+
+    [Fact]
+    public void ReviewPasswordReset_WithUsedUnknownOrRegistrationToken_ShouldReturnInvalid()
+    {
+        WithRepository((repository, _) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            repository.Register(CreateRequest("anca@example.com", 1));
+            repository.RequestPasswordReset(CreateResetRequest("anca@example.com", 2, now));
+            repository.ConfirmPasswordReset(CreateResetConfirmation(2, now));
+
+            Assert.Equal(
+                PasswordResetReviewResultCode.InvalidToken,
+                repository.ReviewPasswordReset(CreateTokenHash(2), now).Code);
+            Assert.Equal(
+                PasswordResetReviewResultCode.InvalidToken,
+                repository.ReviewPasswordReset(CreateTokenHash(9), now).Code);
+            Assert.Equal(
+                PasswordResetReviewResultCode.InvalidToken,
+                repository.ReviewPasswordReset(CreateTokenHash(1), now).Code);
+            Assert.Equal(
+                PasswordResetReviewResultCode.InvalidToken,
+                repository.ReviewPasswordReset(new byte[16], now).Code);
+        });
+    }
+
+    [Fact]
+    public void ConfirmPasswordReset_ShouldReplaceThePasswordAndSignOutEverySession()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            int userId = repository.Register(CreateRequest("anca@example.com", 1)).UserId!.Value;
+            repository.RequestEmailChange(
+                userId,
+                CreateEmailChangeToken("new-address@example.com", 3, now));
+            repository.RequestPasswordReset(CreateResetRequest("anca@example.com", 2, now));
+
+            PasswordResetConfirmationResult result =
+                repository.ConfirmPasswordReset(CreateResetConfirmation(2, now));
+
+            Assert.Equal(PasswordResetConfirmationResultCode.Success, result.Code);
+            Assert.Equal("anca@example.com", result.Email);
+            Assert.Equal("en-US", result.Culture);
+            (string hash, string salt, long securityVersion) = ReadUserPassword(databasePath, userId);
+            Assert.Equal("new-password-hash", hash);
+            Assert.Equal("new-password-salt", salt);
+            Assert.Equal(2, securityVersion);
+            Assert.NotNull(ReadTokenUsedAtUtc(databasePath, CreateTokenHash(2)));
+            Assert.NotNull(ReadTokenRevokedAtUtc(databasePath, CreateTokenHash(1)));
+            Assert.NotNull(ReadTokenRevokedAtUtc(databasePath, CreateTokenHash(3)));
+            Assert.Equal("anca@example.com", ReadUserEmail(databasePath, userId));
+        });
+    }
+
+    [Fact]
+    public void ConfirmPasswordReset_ShouldVerifyTheEmailOnlyWhenItWasNotVerified()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            repository.Register(CreateRequest("anca@example.com", 1));
+            repository.RequestPasswordReset(CreateResetRequest("anca@example.com", 2, now));
+            repository.ConfirmPasswordReset(CreateResetConfirmation(2, now));
+            DateTime? verifiedAtUtc = ReadUserEmailVerifiedAtUtc(databasePath);
+
+            repository.RequestPasswordReset(
+                CreateResetRequest("anca@example.com", 3, now.AddMinutes(2)));
+            repository.ConfirmPasswordReset(CreateResetConfirmation(3, now.AddMinutes(3)));
+
+            Assert.Equal(now, verifiedAtUtc);
+            Assert.Equal(now, ReadUserEmailVerifiedAtUtc(databasePath));
+        });
+    }
+
+    [Fact]
+    public void ConfirmPasswordReset_WhenRepeated_ShouldRejectTheSecondAttempt()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            int userId = repository.Register(CreateRequest("anca@example.com", 1)).UserId!.Value;
+            repository.RequestPasswordReset(CreateResetRequest("anca@example.com", 2, now));
+            repository.ConfirmPasswordReset(CreateResetConfirmation(2, now));
+
+            PasswordResetConfirmationResult result = repository.ConfirmPasswordReset(
+                new PasswordResetConfirmation(CreateTokenHash(2), "other-hash", "other-salt", now));
+
+            Assert.Equal(PasswordResetConfirmationResultCode.InvalidToken, result.Code);
+            Assert.Equal(("new-password-hash", "new-password-salt", 2L), ReadUserPassword(databasePath, userId));
+        });
+    }
+
+    [Fact]
+    public void ConfirmPasswordReset_WhenTokenIsExpired_ShouldKeepThePassword()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            int userId = repository.Register(CreateRequest("anca@example.com", 1)).UserId!.Value;
+            repository.RequestPasswordReset(CreateResetRequest("anca@example.com", 2, now));
+
+            PasswordResetConfirmationResult result =
+                repository.ConfirmPasswordReset(CreateResetConfirmation(2, now.AddHours(2)));
+
+            Assert.Equal(PasswordResetConfirmationResultCode.ExpiredToken, result.Code);
+            Assert.Equal(("password-hash", "password-salt", 1L), ReadUserPassword(databasePath, userId));
+            Assert.Null(ReadTokenUsedAtUtc(databasePath, CreateTokenHash(2)));
+        });
+    }
+
+    [Fact]
+    public void ConfirmPasswordReset_WithRegistrationToken_ShouldRejectIt()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            int userId = repository.Register(CreateRequest("anca@example.com", 1)).UserId!.Value;
+
+            PasswordResetConfirmationResult result =
+                repository.ConfirmPasswordReset(CreateResetConfirmation(1, DateTime.UtcNow));
+
+            Assert.Equal(PasswordResetConfirmationResultCode.InvalidToken, result.Code);
+            Assert.Equal(("password-hash", "password-salt", 1L), ReadUserPassword(databasePath, userId));
+            Assert.Null(ReadTokenUsedAtUtc(databasePath, CreateTokenHash(1)));
+        });
+    }
+
+    [Fact]
+    public async Task ConfirmPasswordReset_WhenTwoCallsCompete_ShouldAllowOnlyOneSuccess()
+    {
+        await WithRepositoryAsync(async (repository, databasePath) =>
+        {
+            DateTime now = DateTime.UtcNow;
+            int userId = repository.Register(CreateRequest("anca@example.com", 1)).UserId!.Value;
+            repository.RequestPasswordReset(CreateResetRequest("anca@example.com", 2, now));
+
+            PasswordResetConfirmationResult[] results = await Task.WhenAll(
+                Task.Run(() => repository.ConfirmPasswordReset(CreateResetConfirmation(2, now))),
+                Task.Run(() => repository.ConfirmPasswordReset(CreateResetConfirmation(2, now))));
+
+            Assert.Single(results, result => result.Code == PasswordResetConfirmationResultCode.Success);
+            Assert.Equal(2, ReadUserPassword(databasePath, userId).SecurityVersion);
+        });
+    }
+
     private static AccountRegistrationRequest CreateRequest(
         string email,
         byte tokenHashMarker,
@@ -724,6 +1029,50 @@ public class DatabaseAccountRepositoryTests
             "ro-RO",
             createdAtUtc,
             expiresAtUtc ?? createdAtUtc.AddDays(1));
+    }
+
+    private static PasswordResetRequest CreateResetRequest(
+        string email,
+        byte tokenHashMarker,
+        DateTime createdAtUtc)
+    {
+        return new PasswordResetRequest(
+            email,
+            new EmailTokenIssuance(
+                EmailTokenPurpose.PasswordReset,
+                CreateTokenHash(tokenHashMarker),
+                email,
+                "en-US",
+                createdAtUtc,
+                createdAtUtc.AddHours(1)));
+    }
+
+    private static PasswordResetConfirmation CreateResetConfirmation(
+        byte tokenHashMarker,
+        DateTime confirmedAtUtc)
+    {
+        return new PasswordResetConfirmation(
+            CreateTokenHash(tokenHashMarker),
+            "new-password-hash",
+            "new-password-salt",
+            confirmedAtUtc);
+    }
+
+    private static (string Hash, string Salt, long SecurityVersion) ReadUserPassword(
+        string databasePath,
+        int userId)
+    {
+        using SqliteConnection connection = OpenConnection(databasePath);
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT PasswordHash, PasswordSalt, SecurityVersion
+            FROM Users
+            WHERE Id = @UserId;
+            """;
+        command.Parameters.AddWithValue("@UserId", userId);
+        using SqliteDataReader reader = command.ExecuteReader();
+        Assert.True(reader.Read());
+        return (reader.GetString(0), reader.GetString(1), reader.GetInt64(2));
     }
 
     private static byte[] CreateTokenHash(byte marker)

@@ -115,6 +115,7 @@ builder.Services.AddSingleton<PasswordHasher>();
 builder.Services.AddSingleton<IEmailTemplateRenderer, EmailTemplateRenderer>();
 builder.Services.AddSingleton<IAccountLinkBuilder, AccountLinkBuilder>();
 builder.Services.AddScoped<IAccountRegistrationService, AccountRegistrationService>();
+builder.Services.AddScoped<IAccountPasswordResetService, AccountPasswordResetService>();
 builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
 builder.Services.AddScoped<IAccountPasswordService, AccountPasswordService>();
 

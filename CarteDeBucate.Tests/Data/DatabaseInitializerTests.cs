@@ -133,13 +133,14 @@ public class DatabaseInitializerTests
             byte[] tokenHash = CreateTokenHash(1);
 
             InsertUserEmailToken(connection, userId, 1, tokenHash);
+            InsertUserEmailToken(connection, userId, 3, CreateTokenHash(4));
 
             Assert.Throws<SqliteException>(() =>
                 InsertUserEmailToken(connection, secondUserId, 2, tokenHash));
             Assert.Throws<SqliteException>(() =>
                 InsertUserEmailToken(connection, userId, 1, CreateTokenHash(2)));
             Assert.Throws<SqliteException>(() =>
-                InsertUserEmailToken(connection, userId, 3, CreateTokenHash(3)));
+                InsertUserEmailToken(connection, userId, 4, CreateTokenHash(3)));
             Assert.Throws<SqliteException>(() =>
                 InsertUserEmailToken(connection, userId, 2, new byte[31]));
         });

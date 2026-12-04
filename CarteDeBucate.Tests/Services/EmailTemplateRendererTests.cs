@@ -66,6 +66,50 @@ public class EmailTemplateRendererTests
     }
 
     [Fact]
+    public void RenderPasswordReset_ShouldEncodeTheResetUrlInHtml()
+    {
+        RenderedEmailTemplate template = _renderer.Render(
+            new EmailTemplateRenderRequest(
+                EmailTemplateId.PasswordReset,
+                "en-US",
+                "https://example.test/Account/ResetPassword?token=abc&next=home"));
+
+        Assert.Equal("Reset your CarteDeBucate password", template.Subject);
+        Assert.Contains(
+            "href=\"https://example.test/Account/ResetPassword?token=abc&amp;next=home\"",
+            template.HtmlBody);
+        Assert.Contains(
+            "https://example.test/Account/ResetPassword?token=abc&next=home",
+            template.PlainTextBody);
+        Assert.Contains("within 1 hour", template.PlainTextBody);
+        Assert.Contains("ignore this email", template.HtmlBody);
+    }
+
+    [Fact]
+    public void RenderPasswordReset_ShouldFallBackToEnglishForRomanian()
+    {
+        const string resetUrl = "https://example.test/Account/ResetPassword?token=abc";
+
+        RenderedEmailTemplate englishTemplate = _renderer.Render(
+            new EmailTemplateRenderRequest(EmailTemplateId.PasswordReset, "en-US", resetUrl));
+        RenderedEmailTemplate romanianTemplate = _renderer.Render(
+            new EmailTemplateRenderRequest(EmailTemplateId.PasswordReset, "ro-RO", resetUrl));
+
+        Assert.Equal(englishTemplate, romanianTemplate);
+    }
+
+    [Fact]
+    public void RenderPasswordReset_WithNonHttpResetUrl_ShouldRejectIt()
+    {
+        EmailTemplateRenderRequest request = new(
+            EmailTemplateId.PasswordReset,
+            "en-US",
+            "javascript:alert('unsafe')");
+
+        Assert.Throws<ArgumentException>(() => _renderer.Render(request));
+    }
+
+    [Fact]
     public void RenderPasswordChangedNotification_ShouldNotRequireSubstitutionValues()
     {
         RenderedEmailTemplate englishTemplate = _renderer.Render(

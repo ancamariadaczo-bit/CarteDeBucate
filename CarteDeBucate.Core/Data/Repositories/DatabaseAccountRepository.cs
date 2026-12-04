@@ -544,6 +544,12 @@ public class DatabaseAccountRepository : IAccountRepository
                 token.UserId,
                 EmailTokenPurpose.EmailChangeVerification,
                 confirmationTime);
+            RevokeActiveTokens(
+                connection,
+                transaction,
+                token.UserId,
+                EmailTokenPurpose.PasswordReset,
+                confirmationTime);
 
             transaction.Commit();
             return new EmailChangeConfirmationResult(
@@ -556,6 +562,198 @@ public class DatabaseAccountRepository : IAccountRepository
             transaction.Rollback();
             return new EmailChangeConfirmationResult(
                 EmailChangeConfirmationResultCode.DuplicateEmail);
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+    }
+
+    public PasswordResetRequestResult RequestPasswordReset(PasswordResetRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.Token);
+
+        string email = EmailNormalizer.Normalize(request.Email);
+        EmailTokenIssuance token = request.Token;
+        string targetEmail = ValidateAndNormalizeToken(token);
+
+        if (token.Purpose != EmailTokenPurpose.PasswordReset)
+        {
+            throw new ArgumentException(
+                "Password reset requires a password-reset token.",
+                nameof(request));
+        }
+
+        if (!string.Equals(email, targetEmail, StringComparison.Ordinal))
+        {
+            throw new ArgumentException(
+                "The reset email must match the token target email.",
+                nameof(request));
+        }
+
+        TryCleanUpOldTokens();
+
+        using SqliteConnection connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using SqliteTransaction transaction = connection.BeginTransaction();
+
+        try
+        {
+            UserRegistrationRecord? user = ReadUserRegistration(connection, transaction, email);
+
+            if (user is null)
+            {
+                transaction.Rollback();
+                return new PasswordResetRequestResult(PasswordResetRequestResultCode.NotEligible);
+            }
+
+            DateTime issuedAtUtc = token.CreatedAtUtc.ToUniversalTime();
+            DateTime? latestIssuedAtUtc = ReadLatestTokenCreatedAtUtc(
+                connection,
+                transaction,
+                user.Id,
+                EmailTokenPurpose.PasswordReset);
+
+            if (latestIssuedAtUtc is not null &&
+                issuedAtUtc - latestIssuedAtUtc.Value < EmailTokenResendCooldown)
+            {
+                transaction.Rollback();
+                return new PasswordResetRequestResult(PasswordResetRequestResultCode.Cooldown);
+            }
+
+            int issuedInPeriod = CountTokensCreatedSince(
+                connection,
+                transaction,
+                user.Id,
+                EmailTokenPurpose.PasswordReset,
+                issuedAtUtc.Subtract(EmailTokenResendPeriod));
+
+            if (issuedInPeriod >= MaximumTokensPerDay)
+            {
+                transaction.Rollback();
+                return new PasswordResetRequestResult(PasswordResetRequestResultCode.DailyLimit);
+            }
+
+            string userEmail = ReadUserEmail(connection, transaction, user.Id)!;
+
+            RevokeActiveTokens(
+                connection,
+                transaction,
+                user.Id,
+                EmailTokenPurpose.PasswordReset,
+                issuedAtUtc);
+            InsertToken(connection, transaction, user.Id, token, userEmail);
+
+            transaction.Commit();
+            return new PasswordResetRequestResult(PasswordResetRequestResultCode.Issued);
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+    }
+
+    public PasswordResetReviewResult ReviewPasswordReset(byte[] tokenHash, DateTime reviewedAtUtc)
+    {
+        if (tokenHash is null || tokenHash.Length != 32)
+        {
+            return new PasswordResetReviewResult(PasswordResetReviewResultCode.InvalidToken);
+        }
+
+        using SqliteConnection connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using SqliteTransaction transaction = connection.BeginTransaction();
+        UserEmailTokenRecord? token = ReadToken(
+            connection,
+            transaction,
+            tokenHash,
+            EmailTokenPurpose.PasswordReset);
+        transaction.Commit();
+
+        if (token is null || token.UsedAtUtc is not null || token.RevokedAtUtc is not null)
+        {
+            return new PasswordResetReviewResult(PasswordResetReviewResultCode.InvalidToken);
+        }
+
+        return token.ExpiresAtUtc <= reviewedAtUtc.ToUniversalTime()
+            ? new PasswordResetReviewResult(PasswordResetReviewResultCode.ExpiredToken)
+            : new PasswordResetReviewResult(PasswordResetReviewResultCode.Valid);
+    }
+
+    public PasswordResetConfirmationResult ConfirmPasswordReset(
+        PasswordResetConfirmation confirmation)
+    {
+        ArgumentNullException.ThrowIfNull(confirmation);
+
+        if (string.IsNullOrWhiteSpace(confirmation.PasswordHash) ||
+            string.IsNullOrWhiteSpace(confirmation.PasswordSalt))
+        {
+            throw new ArgumentException(
+                "The new password hash and salt are required.",
+                nameof(confirmation));
+        }
+
+        if (confirmation.TokenHash is null || confirmation.TokenHash.Length != 32)
+        {
+            return new PasswordResetConfirmationResult(
+                PasswordResetConfirmationResultCode.InvalidToken);
+        }
+
+        DateTime confirmationTime = confirmation.ConfirmedAtUtc.ToUniversalTime();
+
+        using SqliteConnection connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using SqliteTransaction transaction = connection.BeginTransaction();
+
+        try
+        {
+            UserEmailTokenRecord? token = ReadToken(
+                connection,
+                transaction,
+                confirmation.TokenHash,
+                EmailTokenPurpose.PasswordReset);
+
+            if (token is null || token.UsedAtUtc is not null || token.RevokedAtUtc is not null)
+            {
+                transaction.Rollback();
+                return new PasswordResetConfirmationResult(
+                    PasswordResetConfirmationResultCode.InvalidToken);
+            }
+
+            if (token.ExpiresAtUtc <= confirmationTime)
+            {
+                transaction.Rollback();
+                return new PasswordResetConfirmationResult(
+                    PasswordResetConfirmationResultCode.ExpiredToken);
+            }
+
+            if (MarkTokenUsed(connection, transaction, token.Id, confirmationTime) != 1 ||
+                UpdateUserPasswordAfterReset(
+                    connection,
+                    transaction,
+                    token.UserId,
+                    confirmation,
+                    confirmationTime) != 1)
+            {
+                transaction.Rollback();
+                return new PasswordResetConfirmationResult(
+                    PasswordResetConfirmationResultCode.InvalidToken);
+            }
+
+            RevokeAllActiveTokens(connection, transaction, token.UserId, confirmationTime);
+            string email = ReadUserEmail(connection, transaction, token.UserId)!;
+
+            transaction.Commit();
+            return new PasswordResetConfirmationResult(
+                PasswordResetConfirmationResultCode.Success,
+                email,
+                token.Culture);
         }
         catch
         {
@@ -592,7 +790,8 @@ public class DatabaseAccountRepository : IAccountRepository
     private static string ValidateAndNormalizeToken(EmailTokenIssuance token)
     {
         if (token.Purpose is not EmailTokenPurpose.RegistrationVerification
-            and not EmailTokenPurpose.EmailChangeVerification)
+            and not EmailTokenPurpose.EmailChangeVerification
+            and not EmailTokenPurpose.PasswordReset)
         {
             throw new ArgumentException("The token purpose is invalid.", nameof(token));
         }
@@ -692,7 +891,8 @@ public class DatabaseAccountRepository : IAccountRepository
                 TargetEmail,
                 ExpiresAtUtc,
                 UsedAtUtc,
-                RevokedAtUtc
+                RevokedAtUtc,
+                Culture
             FROM UserEmailTokens
             WHERE UserId = $userId
               AND Purpose = $purpose
@@ -755,6 +955,26 @@ public class DatabaseAccountRepository : IAccountRepository
         command.ExecuteNonQuery();
     }
 
+    private static void RevokeAllActiveTokens(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        int userId,
+        DateTime revokedAtUtc)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE UserEmailTokens
+            SET RevokedAtUtc = $revokedAtUtc
+            WHERE UserId = $userId
+              AND UsedAtUtc IS NULL
+              AND RevokedAtUtc IS NULL;
+            """;
+        command.Parameters.AddWithValue("$revokedAtUtc", revokedAtUtc.ToUniversalTime().ToString("O"));
+        command.Parameters.AddWithValue("$userId", userId);
+        command.ExecuteNonQuery();
+    }
+
     private static UserEmailTokenRecord? ReadToken(
         SqliteConnection connection,
         SqliteTransaction transaction,
@@ -771,7 +991,8 @@ public class DatabaseAccountRepository : IAccountRepository
                 tokens.TargetEmail,
                 tokens.ExpiresAtUtc,
                 tokens.UsedAtUtc,
-                tokens.RevokedAtUtc
+                tokens.RevokedAtUtc,
+                tokens.Culture
             FROM UserEmailTokens AS tokens
             WHERE tokens.TokenHash = $tokenHash
               AND tokens.Purpose = $purpose
@@ -805,7 +1026,8 @@ public class DatabaseAccountRepository : IAccountRepository
                 : DateTime.Parse(reader.GetString(4), null, DateTimeStyles.RoundtripKind),
             reader.IsDBNull(5)
                 ? null
-                : DateTime.Parse(reader.GetString(5), null, DateTimeStyles.RoundtripKind));
+                : DateTime.Parse(reader.GetString(5), null, DateTimeStyles.RoundtripKind),
+            reader.GetString(6));
     }
 
     private static string? ReadUserEmail(
@@ -859,6 +1081,30 @@ public class DatabaseAccountRepository : IAccountRepository
         command.Parameters.AddWithValue("$verifiedAtUtc", verifiedAtUtc.ToUniversalTime().ToString("O"));
         command.Parameters.AddWithValue("$userId", userId);
         command.Parameters.AddWithValue("$targetEmail", targetEmail);
+        return command.ExecuteNonQuery();
+    }
+
+    private static int UpdateUserPasswordAfterReset(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        int userId,
+        PasswordResetConfirmation confirmation,
+        DateTime confirmedAtUtc)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE Users
+            SET PasswordHash = $passwordHash,
+                PasswordSalt = $passwordSalt,
+                SecurityVersion = SecurityVersion + 1,
+                EmailVerifiedAtUtc = COALESCE(EmailVerifiedAtUtc, $confirmedAtUtc)
+            WHERE Id = $userId;
+            """;
+        command.Parameters.AddWithValue("$passwordHash", confirmation.PasswordHash);
+        command.Parameters.AddWithValue("$passwordSalt", confirmation.PasswordSalt);
+        command.Parameters.AddWithValue("$confirmedAtUtc", confirmedAtUtc.ToUniversalTime().ToString("O"));
+        command.Parameters.AddWithValue("$userId", userId);
         return command.ExecuteNonQuery();
     }
 
@@ -1006,7 +1252,8 @@ public class DatabaseAccountRepository : IAccountRepository
         string TargetEmail,
         DateTime ExpiresAtUtc,
         DateTime? UsedAtUtc,
-        DateTime? RevokedAtUtc);
+        DateTime? RevokedAtUtc,
+        string Culture);
 
     private sealed record UserRegistrationRecord(
         int Id,
