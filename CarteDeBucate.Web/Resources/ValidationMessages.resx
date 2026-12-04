@@ -16,4 +16,10 @@
   <data name="CultureInvalid" xml:space="preserve"><value>Selectează una dintre limbile disponibile.</value></data>
   <data name="CurrentPasswordInvalid" xml:space="preserve"><value>Parola curentă este incorectă.</value></data>
   <data name="EmailAlreadyInUse" xml:space="preserve"><value>Această adresă de e-mail este deja utilizată.</value></data>
+  <data name="ChangePasswordCurrentPasswordRequired" xml:space="preserve"><value>Parola curentă este obligatorie.</value></data>
+  <data name="ChangePasswordNewPasswordRequired" xml:space="preserve"><value>Parola nouă este obligatorie.</value></data>
+  <data name="ChangePasswordNewPasswordLength" xml:space="preserve"><value>Parola nouă trebuie să aibă cel puțin 12 caractere.</value></data>
+  <data name="ChangePasswordConfirmationRequired" xml:space="preserve"><value>Confirmarea parolei noi este obligatorie.</value></data>
+  <data name="ChangePasswordConfirmationMismatch" xml:space="preserve"><value>Confirmarea parolei noi nu coincide.</value></data>
+  <data name="ChangePasswordNewPasswordMustDiffer" xml:space="preserve"><value>Parola nouă trebuie să fie diferită de parola curentă.</value></data>
 </root>

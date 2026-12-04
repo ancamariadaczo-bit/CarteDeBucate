@@ -1,12 +1,16 @@
 using System.Security.Claims;
+using System.Reflection;
 using CarteDeBucate.Web.Controllers;
 using CarteDeBucate.Web.Models;
+using CarteDeBucate.Web.Resources;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 
 public class SettingsControllerTests
@@ -82,6 +86,135 @@ public class SettingsControllerTests
     }
 
     [Fact]
+    public async Task ChangePassword_ShouldDelegateTheAuthenticatedUserAndRedirectWithASuccessMessage()
+    {
+        FakeUserRepository repository = CreateUserRepository("en-US");
+        FakeAccountPasswordService passwordService = new();
+        SettingsController controller = CreateController(
+            repository,
+            passwordService: passwordService);
+
+        IActionResult result = await controller.ChangePassword(new ChangePasswordViewModel
+        {
+            CurrentPassword = "current-password",
+            NewPassword = "replacement-password",
+            ConfirmNewPassword = "replacement-password"
+        });
+
+        RedirectToActionResult redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(SettingsController.Index), redirect.ActionName);
+        Assert.True(passwordService.ChangePasswordWasCalled);
+        Assert.Equal(7, passwordService.Input?.UserId);
+        Assert.Equal("current-password", passwordService.Input?.CurrentPassword);
+        Assert.Equal("replacement-password", passwordService.Input?.NewPassword);
+        Assert.Equal("replacement-password", passwordService.Input?.NewPasswordConfirmation);
+        Assert.Equal(SharedMessages.PasswordChangeSuccess, controller.TempData["SuccessMessage"]);
+        Assert.False(controller.TempData.ContainsKey("WarningMessage"));
+    }
+
+    [Fact]
+    public async Task ChangePassword_WhenNotificationFails_ShouldRedirectWithSuccessAndWarningMessages()
+    {
+        FakeAccountPasswordService passwordService = new()
+        {
+            Result = new AccountPasswordChangeResult(
+                AccountPasswordChangeResultCode.SuccessNotificationFailed)
+        };
+        SettingsController controller = CreateController(
+            CreateUserRepository("en-US"),
+            passwordService: passwordService);
+
+        IActionResult result = await controller.ChangePassword(ValidChangePasswordModel());
+
+        RedirectToActionResult redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(SettingsController.Index), redirect.ActionName);
+        Assert.Equal(SharedMessages.PasswordChangeSuccess, controller.TempData["SuccessMessage"]);
+        Assert.Equal(
+            SharedMessages.PasswordChangeNotificationWarning,
+            controller.TempData["WarningMessage"]);
+    }
+
+    [Fact]
+    public async Task ChangePassword_WhenModelStateIsInvalid_ShouldNotCallTheServiceOrRenderPasswords()
+    {
+        FakeAccountPasswordService passwordService = new();
+        SettingsController controller = CreateController(
+            CreateUserRepository("en-US"),
+            passwordService: passwordService);
+        ChangePasswordViewModel submittedModel = ValidChangePasswordModel();
+        controller.ModelState.AddModelError(
+            "ChangePassword.NewPassword",
+            "The new password is invalid.");
+        controller.ModelState.SetModelValue(
+            "ChangePassword.CurrentPassword",
+            new ValueProviderResult("current-password"));
+        controller.ModelState.SetModelValue(
+            "ChangePassword.NewPassword",
+            new ValueProviderResult("replacement-password"));
+        controller.ModelState.SetModelValue(
+            "ChangePassword.ConfirmNewPassword",
+            new ValueProviderResult("replacement-password"));
+
+        IActionResult result = await controller.ChangePassword(submittedModel);
+
+        ViewResult viewResult = Assert.IsType<ViewResult>(result);
+        SettingsIndexViewModel returnedModel =
+            Assert.IsType<SettingsIndexViewModel>(viewResult.Model);
+        Assert.Equal(nameof(SettingsController.Index), viewResult.ViewName);
+        Assert.False(passwordService.ChangePasswordWasCalled);
+        Assert.Equal(string.Empty, returnedModel.ChangePassword.CurrentPassword);
+        Assert.Equal(string.Empty, returnedModel.ChangePassword.NewPassword);
+        Assert.Equal(string.Empty, returnedModel.ChangePassword.ConfirmNewPassword);
+        Assert.Null(controller.ModelState["ChangePassword.CurrentPassword"]!.RawValue);
+        Assert.Null(controller.ModelState["ChangePassword.NewPassword"]!.RawValue);
+        Assert.Null(controller.ModelState["ChangePassword.ConfirmNewPassword"]!.RawValue);
+        Assert.Contains(
+            controller.ModelState["ChangePassword.NewPassword"]!.Errors,
+            error => error.ErrorMessage == "The new password is invalid.");
+    }
+
+    [Fact]
+    public async Task ChangePassword_WhenTheServiceRejectsTheNewPassword_ShouldAddAFieldErrorAndRenderBlankPasswords()
+    {
+        FakeAccountPasswordService passwordService = new()
+        {
+            Result = new AccountPasswordChangeResult(
+                AccountPasswordChangeResultCode.NewPasswordMatchesCurrent)
+        };
+        SettingsController controller = CreateController(
+            CreateUserRepository("en-US"),
+            passwordService: passwordService);
+
+        IActionResult result = await controller.ChangePassword(ValidChangePasswordModel());
+
+        ViewResult viewResult = Assert.IsType<ViewResult>(result);
+        SettingsIndexViewModel returnedModel =
+            Assert.IsType<SettingsIndexViewModel>(viewResult.Model);
+        Assert.Equal(string.Empty, returnedModel.ChangePassword.CurrentPassword);
+        Assert.Equal(string.Empty, returnedModel.ChangePassword.NewPassword);
+        Assert.Equal(string.Empty, returnedModel.ChangePassword.ConfirmNewPassword);
+        Assert.Contains(
+            controller.ModelState["ChangePassword.NewPassword"]!.Errors,
+            error => error.ErrorMessage == ValidationMessages.ChangePasswordNewPasswordMustDiffer);
+    }
+
+    [Fact]
+    public void ChangePassword_ShouldRequireAnAntiForgeryProtectedRateLimitedPost()
+    {
+        MethodInfo action = typeof(SettingsController).GetMethod(
+            nameof(SettingsController.ChangePassword),
+            [typeof(ChangePasswordViewModel)])!;
+
+        Assert.IsType<HttpPostAttribute>(
+            Assert.Single(action.GetCustomAttributes<HttpPostAttribute>()));
+        Assert.IsType<ValidateAntiForgeryTokenAttribute>(
+            Assert.Single(action.GetCustomAttributes<ValidateAntiForgeryTokenAttribute>()));
+        EnableRateLimitingAttribute rateLimit = Assert.IsType<EnableRateLimitingAttribute>(
+            Assert.Single(action.GetCustomAttributes<EnableRateLimitingAttribute>()));
+        Assert.Equal(AuthenticationRateLimitPolicies.PasswordChange, rateLimit.PolicyName);
+    }
+
+    [Fact]
     public async Task ConfirmEmailChange_WhenCommitted_ShouldSignOutAndRedirectToCleanUrl()
     {
         FakeUserRepository repository = CreateUserRepository("en-US");
@@ -125,7 +258,8 @@ public class SettingsControllerTests
     private static SettingsController CreateController(
         FakeUserRepository repository,
         FakeAccountEmailService? emailService = null,
-        TrackingAuthenticationService? authenticationService = null)
+        TrackingAuthenticationService? authenticationService = null,
+        FakeAccountPasswordService? passwordService = null)
     {
         ServiceCollection services = new();
         authenticationService ??= new TrackingAuthenticationService();
@@ -141,7 +275,8 @@ public class SettingsControllerTests
 
         SettingsController controller = new SettingsController(
             repository,
-            emailService ?? new FakeAccountEmailService())
+            emailService ?? new FakeAccountEmailService(),
+            passwordService ?? new FakeAccountPasswordService())
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
             TempData = new TempDataDictionary(httpContext, new TestTempDataProvider()),
@@ -149,6 +284,16 @@ public class SettingsControllerTests
         };
 
         return controller;
+    }
+
+    private static ChangePasswordViewModel ValidChangePasswordModel()
+    {
+        return new ChangePasswordViewModel
+        {
+            CurrentPassword = "current-password",
+            NewPassword = "replacement-password",
+            ConfirmNewPassword = "replacement-password"
+        };
     }
 
     private static FakeUserRepository CreateUserRepository(string preferredCulture)

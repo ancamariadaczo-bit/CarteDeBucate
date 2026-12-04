@@ -3,7 +3,11 @@ import {
     saveRecipeToApi
 } from "./api/recipeApiClient.js";
 import { getCurrentUser } from "./api/authenticationApiClient.js";
-import { getAccessToken, removeAccessToken } from "./auth/authStorage.js";
+import {
+    getAccessToken,
+    getAuthenticationStateFromStorageChange,
+    removeAccessToken
+} from "./auth/authStorage.js";
 import { resolveAuthenticationState } from "./auth/authenticationState.js";
 import { initializeEditController } from "./controllers/editController.js";
 
@@ -68,11 +72,37 @@ const editorController = initializeEditController({
     reportError
 });
 
-resolveAuthenticationState({
+let authenticationStateRevision = 0;
+
+function handleStorageChange(changes, areaName) {
+    const isAuthenticated = getAuthenticationStateFromStorageChange(
+        changes,
+        areaName
+    );
+
+    if (isAuthenticated === null) {
+        return;
+    }
+
+    authenticationStateRevision += 1;
+    editorController.setAuthenticationState(isAuthenticated);
+}
+
+chrome.storage.onChanged.addListener(handleStorageChange);
+
+window.addEventListener("unload", () => {
+    chrome.storage.onChanged.removeListener(handleStorageChange);
+}, { once: true });
+
+const initialAuthenticationRevision = authenticationStateRevision;
+
+void resolveAuthenticationState({
     getAccessToken,
     getCurrentUser,
     removeAccessToken,
     reportError
 }).then(isAuthenticated => {
-    editorController.setAuthenticationState(isAuthenticated);
-});
+    if (authenticationStateRevision === initialAuthenticationRevision) {
+        editorController.setAuthenticationState(isAuthenticated);
+    }
+}).catch(reportError);
