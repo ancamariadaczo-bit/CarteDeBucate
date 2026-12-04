@@ -116,6 +116,90 @@ public class DatabaseMigratorTests
             Assert.Equal(1L, MigrationRecordCount(databasePath, 6));
             Assert.Equal(1L, MigrationRecordCount(databasePath, 7));
             Assert.Equal(1L, MigrationRecordCount(databasePath, 8));
+            Assert.Equal(1L, MigrationRecordCount(databasePath, 9));
+        }
+        finally
+        {
+            DeleteDatabaseFile(databasePath);
+        }
+    }
+
+    [Fact]
+    public void ApplyMigrations_WhenTokenTableAllowsOnlyTwoPurposes_ShouldRebuildItAndKeepEveryRow()
+    {
+        string databasePath = CreateTemporaryDatabasePath();
+
+        try
+        {
+            CreateOldRecipesTable(databasePath);
+            CreateOldUsersTable(databasePath);
+            int userId = InsertOldUser(databasePath);
+            CreateTokenTableBeforeMigration9(databasePath);
+            List<object?[]> tokensBefore = InsertTokensBeforeMigration9(databasePath, userId);
+
+            DatabaseMigrator migrator = new DatabaseMigrator(databasePath);
+            migrator.ApplyMigrations();
+
+            Assert.True(MigrationWasRecorded(databasePath, 9));
+            Assert.Equal(tokensBefore, ReadTokens(databasePath));
+            Assert.True(IndexExists(databasePath, "IX_UserEmailTokens_TokenHash"));
+            Assert.True(IndexExists(databasePath, "IX_UserEmailTokens_ActivePurpose"));
+            Assert.True(IndexExists(databasePath, "IX_UserEmailTokens_UserPurposeExpiry"));
+            Assert.False(TableExists(databasePath, "UserEmailTokens_New"));
+            Assert.Empty(ReadForeignKeyCheck(databasePath));
+
+            InsertToken(databasePath, userId, 3, CreateTokenHash(10), usedAtUtc: null);
+            Assert.Throws<SqliteException>(() =>
+                InsertToken(databasePath, userId, 4, CreateTokenHash(11), usedAtUtc: null));
+            Assert.Throws<SqliteException>(() =>
+                InsertToken(databasePath, userId, 3, CreateTokenHash(12), usedAtUtc: null));
+            Assert.Throws<SqliteException>(() =>
+                InsertToken(databasePath, userId, 3, CreateTokenHash(1), usedAtUtc: "2026-11-01T10:00:00.0000000Z"));
+        }
+        finally
+        {
+            DeleteDatabaseFile(databasePath);
+        }
+    }
+
+    [Fact]
+    public void ApplyMigrations_WhenTokenTableRebuilt_ShouldStillDeleteTokensWithTheirUser()
+    {
+        string databasePath = CreateTemporaryDatabasePath();
+
+        try
+        {
+            CreateOldRecipesTable(databasePath);
+            CreateOldUsersTable(databasePath);
+            int userId = InsertOldUser(databasePath);
+            CreateTokenTableBeforeMigration9(databasePath);
+            InsertTokensBeforeMigration9(databasePath, userId);
+
+            new DatabaseMigrator(databasePath).ApplyMigrations();
+            DeleteUser(databasePath, userId);
+
+            Assert.Empty(ReadTokens(databasePath));
+        }
+        finally
+        {
+            DeleteDatabaseFile(databasePath);
+        }
+    }
+
+    [Fact]
+    public void ApplyMigrations_WhenDatabaseIsNew_ShouldRecordMigration9WithoutRebuildingTokens()
+    {
+        string databasePath = CreateTemporaryDatabasePath();
+
+        try
+        {
+            new DatabaseInitializer(databasePath).Initialize();
+            string tableSqlBefore = ReadTableSql(databasePath, "UserEmailTokens");
+
+            new DatabaseMigrator(databasePath).ApplyMigrations();
+
+            Assert.True(MigrationWasRecorded(databasePath, 9));
+            Assert.Equal(tableSqlBefore, ReadTableSql(databasePath, "UserEmailTokens"));
         }
         finally
         {
@@ -472,6 +556,148 @@ public class DatabaseMigratorTests
         long count = (long)(command.ExecuteScalar() ?? 0);
 
         return count == 1;
+    }
+
+    private static void CreateTokenTableBeforeMigration9(string databasePath)
+    {
+        using SqliteConnection connection = new SqliteConnection($"Data Source={databasePath}");
+        connection.Open();
+
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            CREATE TABLE UserEmailTokens (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                UserId INTEGER NOT NULL,
+                Purpose INTEGER NOT NULL,
+                TokenHash BLOB NOT NULL,
+                TargetEmail TEXT NOT NULL COLLATE NOCASE,
+                Culture TEXT NOT NULL,
+                CreatedAtUtc TEXT NOT NULL,
+                ExpiresAtUtc TEXT NOT NULL,
+                UsedAtUtc TEXT NULL,
+                RevokedAtUtc TEXT NULL,
+                FOREIGN KEY (UserId) REFERENCES Users(Id) ON DELETE CASCADE,
+                CHECK (Purpose IN (1, 2)),
+                CHECK (length(TokenHash) = 32)
+            );
+
+            CREATE UNIQUE INDEX IX_UserEmailTokens_TokenHash
+                ON UserEmailTokens (TokenHash);
+
+            CREATE UNIQUE INDEX IX_UserEmailTokens_ActivePurpose
+                ON UserEmailTokens (UserId, Purpose)
+                WHERE UsedAtUtc IS NULL AND RevokedAtUtc IS NULL;
+
+            CREATE INDEX IX_UserEmailTokens_UserPurposeExpiry
+                ON UserEmailTokens (UserId, Purpose, ExpiresAtUtc);
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    private static List<object?[]> InsertTokensBeforeMigration9(string databasePath, int userId)
+    {
+        InsertToken(databasePath, userId, 1, CreateTokenHash(1), usedAtUtc: "2026-11-01T10:00:00.0000000Z");
+        InsertToken(databasePath, userId, 1, CreateTokenHash(2), usedAtUtc: null);
+        InsertToken(databasePath, userId, 2, CreateTokenHash(3), usedAtUtc: null, revokedAtUtc: "2026-11-02T10:00:00.0000000Z");
+        InsertToken(databasePath, userId, 2, CreateTokenHash(4), usedAtUtc: null);
+
+        return ReadTokens(databasePath);
+    }
+
+    private static void InsertToken(
+        string databasePath,
+        int userId,
+        int purpose,
+        byte[] tokenHash,
+        string? usedAtUtc,
+        string? revokedAtUtc = null)
+    {
+        using SqliteConnection connection = new SqliteConnection($"Data Source={databasePath}");
+        connection.Open();
+
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO UserEmailTokens (
+                UserId, Purpose, TokenHash, TargetEmail, Culture,
+                CreatedAtUtc, ExpiresAtUtc, UsedAtUtc, RevokedAtUtc)
+            VALUES (
+                @UserId, @Purpose, @TokenHash, @TargetEmail, @Culture,
+                @CreatedAtUtc, @ExpiresAtUtc, @UsedAtUtc, @RevokedAtUtc);
+            """;
+        command.Parameters.AddWithValue("@UserId", userId);
+        command.Parameters.AddWithValue("@Purpose", purpose);
+        command.Parameters.AddWithValue("@TokenHash", tokenHash);
+        command.Parameters.AddWithValue("@TargetEmail", "anca@example.com");
+        command.Parameters.AddWithValue("@Culture", "ro-RO");
+        command.Parameters.AddWithValue("@CreatedAtUtc", "2026-10-31T10:00:00.0000000Z");
+        command.Parameters.AddWithValue("@ExpiresAtUtc", "2026-11-30T10:00:00.0000000Z");
+        command.Parameters.AddWithValue("@UsedAtUtc", (object?)usedAtUtc ?? DBNull.Value);
+        command.Parameters.AddWithValue("@RevokedAtUtc", (object?)revokedAtUtc ?? DBNull.Value);
+        command.ExecuteNonQuery();
+    }
+
+    private static List<object?[]> ReadTokens(string databasePath)
+    {
+        using SqliteConnection connection = new SqliteConnection($"Data Source={databasePath}");
+        connection.Open();
+
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT Id, UserId, Purpose, TokenHash, TargetEmail, Culture,
+                   CreatedAtUtc, ExpiresAtUtc, UsedAtUtc, RevokedAtUtc
+            FROM UserEmailTokens
+            ORDER BY Id;
+            """;
+
+        using SqliteDataReader reader = command.ExecuteReader();
+        List<object?[]> rows = [];
+
+        while (reader.Read())
+        {
+            object?[] row = new object?[reader.FieldCount];
+            reader.GetValues(row!);
+            rows.Add(row);
+        }
+
+        return rows;
+    }
+
+    private static byte[] CreateTokenHash(byte marker)
+    {
+        byte[] tokenHash = new byte[32];
+        tokenHash[0] = marker;
+        return tokenHash;
+    }
+
+    private static void DeleteUser(string databasePath, int userId)
+    {
+        using SqliteConnection connection = new SqliteConnection($"Data Source={databasePath}");
+        connection.Open();
+
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            PRAGMA foreign_keys = ON;
+            DELETE FROM Users WHERE Id = @Id;
+            """;
+        command.Parameters.AddWithValue("@Id", userId);
+        command.ExecuteNonQuery();
+    }
+
+    private static string ReadTableSql(string databasePath, string tableName)
+    {
+        using SqliteConnection connection = new SqliteConnection($"Data Source={databasePath}");
+        connection.Open();
+
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT sql
+            FROM sqlite_master
+            WHERE type = 'table'
+            AND name = @TableName;
+            """;
+        command.Parameters.AddWithValue("@TableName", tableName);
+
+        return (string)command.ExecuteScalar()!;
     }
 
     private static string CreateTemporaryDatabasePath()

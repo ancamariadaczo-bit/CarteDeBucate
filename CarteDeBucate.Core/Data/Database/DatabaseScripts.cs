@@ -124,7 +124,7 @@ public static class DatabaseScripts
         UsedAtUtc TEXT NULL,
         RevokedAtUtc TEXT NULL,
         FOREIGN KEY (UserId) REFERENCES Users(Id) ON DELETE CASCADE,
-        CHECK (Purpose IN (1, 2)),
+        CHECK (Purpose IN (1, 2, 3)),
         CHECK (length(TokenHash) = 32)
     );
     """;
@@ -147,6 +147,39 @@ public static class DatabaseScripts
 
     public const string CreateUserEmailTokensSchema =
         CreateUserEmailTokensTable + "\n" +
+        CreateUserEmailTokensTokenHashIndex + "\n" +
+        CreateUserEmailTokensActivePurposeIndex + "\n" +
+        CreateUserEmailTokensUserPurposeExpiryIndex;
+
+    // SQLite cannot alter a CHECK constraint, so the table is rebuilt and its indexes recreated.
+    public const string AllowPasswordResetTokenPurpose = """
+    CREATE TABLE UserEmailTokens_New (
+        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+        UserId INTEGER NOT NULL,
+        Purpose INTEGER NOT NULL,
+        TokenHash BLOB NOT NULL,
+        TargetEmail TEXT NOT NULL COLLATE NOCASE,
+        Culture TEXT NOT NULL,
+        CreatedAtUtc TEXT NOT NULL,
+        ExpiresAtUtc TEXT NOT NULL,
+        UsedAtUtc TEXT NULL,
+        RevokedAtUtc TEXT NULL,
+        FOREIGN KEY (UserId) REFERENCES Users(Id) ON DELETE CASCADE,
+        CHECK (Purpose IN (1, 2, 3)),
+        CHECK (length(TokenHash) = 32)
+    );
+
+    INSERT INTO UserEmailTokens_New (
+        Id, UserId, Purpose, TokenHash, TargetEmail, Culture,
+        CreatedAtUtc, ExpiresAtUtc, UsedAtUtc, RevokedAtUtc)
+    SELECT
+        Id, UserId, Purpose, TokenHash, TargetEmail, Culture,
+        CreatedAtUtc, ExpiresAtUtc, UsedAtUtc, RevokedAtUtc
+    FROM UserEmailTokens;
+
+    DROP TABLE UserEmailTokens;
+    ALTER TABLE UserEmailTokens_New RENAME TO UserEmailTokens;
+    """ + "\n" +
         CreateUserEmailTokensTokenHashIndex + "\n" +
         CreateUserEmailTokensActivePurposeIndex + "\n" +
         CreateUserEmailTokensUserPurposeExpiryIndex;

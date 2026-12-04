@@ -43,7 +43,8 @@ public class DatabaseMigrator
             new DatabaseMigration(4, "Create RecipePhotos table", DatabaseScripts.CreateRecipePhotosSchema),
             new DatabaseMigration(6, "Make recipe source URL optional", DatabaseScripts.MakeRecipeSourceUrlOptional),
             new DatabaseMigration(7, "Create user email tokens table", DatabaseScripts.CreateUserEmailTokensSchema),
-            new DatabaseMigration(8, "Add user security version column", DatabaseScripts.AddUserSecurityVersionColumn)
+            new DatabaseMigration(8, "Add user security version column", DatabaseScripts.AddUserSecurityVersionColumn),
+            new DatabaseMigration(9, "Allow password reset token purpose", DatabaseScripts.AllowPasswordResetTokenPurpose)
         };
     }
 
@@ -82,8 +83,24 @@ public class DatabaseMigrator
             6 => IsColumnNullable(connection, "Recipes", "SourceUrl"),
             7 => HasUserEmailTokenSchema(connection),
             8 => ColumnExists(connection, "Users", "SecurityVersion"),
+            9 => TableSqlContains(connection, "UserEmailTokens", "Purpose IN (1, 2, 3)"),
             _ => false
         };
+    }
+
+    private static bool TableSqlContains(SqliteConnection connection, string tableName, string text)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT sql
+            FROM sqlite_master
+            WHERE type = 'table'
+            AND name = @TableName;
+            """;
+        command.Parameters.AddWithValue("@TableName", tableName);
+
+        return command.ExecuteScalar() is string sql &&
+            sql.Contains(text, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool HasUserEmailTokenSchema(SqliteConnection connection)
