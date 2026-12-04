@@ -88,10 +88,16 @@ email links and the development import origins at those ports, so several
 worktrees can run at the same time. Work on the Chrome extension in the main
 checkout.
 
+Locally the app sends no real email. Account emails, such as email
+verification, email change and password reset, stay in memory, and in
+Development each one is also written to the console: recipient, subject and plain-text body, with the
+link to open. To send real emails, set `Resend:Enabled` to `true`, `Resend:ApiToken`
+in user secrets and `Resend:FromAddress` to a sender on a domain verified in
+Resend.
+
 To try the password reset locally, open Log in, choose "Forgot your
-password?" and enter the address of an account in your local database. In
-Development no email is sent: the reset email, with its link, is written to
-the backend's console. Open the link to choose a new password. The link works
+password?" and enter the address of an account in your local database. The
+reset email, with its link, appears in the console. Open the link to choose a new password. The link works
 for one hour and only once, and saving the new password signs the account out
 everywhere.
 
