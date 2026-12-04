@@ -1,7 +1,21 @@
+using Microsoft.Extensions.Logging;
+
 public sealed class InMemoryEmailSender : IEmailSender
 {
     private readonly object _sync = new();
     private readonly List<EmailMessage> _sentMessages = [];
+    private readonly ILogger<InMemoryEmailSender>? _logger;
+
+    public InMemoryEmailSender()
+    {
+    }
+
+    // Only for local development: the logged body holds account links and their tokens.
+    public InMemoryEmailSender(ILogger<InMemoryEmailSender> logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        _logger = logger;
+    }
 
     public IReadOnlyList<EmailMessage> SentMessages
     {
@@ -25,6 +39,13 @@ public sealed class InMemoryEmailSender : IEmailSender
         {
             _sentMessages.Add(message);
         }
+
+        _logger?.LogInformation(
+            "Development email to {Recipient}: {Subject}{NewLine}{Body}",
+            message.Recipient,
+            message.Subject,
+            Environment.NewLine,
+            message.PlainTextBody);
 
         return Task.CompletedTask;
     }
