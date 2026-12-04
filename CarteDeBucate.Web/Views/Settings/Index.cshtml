@@ -46,6 +46,68 @@
             </button>
         </form>
     </div>
+
+    <div class="settings-action">
+        <div>
+            <h3 class="h5">@L["Settings_PasswordChange_Title"]</h3>
+            <p class="text-muted mb-0">@L["Settings_PasswordChange_Description"]</p>
+        </div>
+        <form asp-action="ChangePassword"
+              method="post"
+              data-password-change-form="true"
+              data-submitting-label="@L["Settings_PasswordChange_Submitting"]">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="mb-3">
+                <label asp-for="ChangePassword.CurrentPassword" class="form-label">@L["Settings_PasswordChange_CurrentPassword"]</label>
+                <div class="input-group">
+                    <input asp-for="ChangePassword.CurrentPassword" class="form-control" autocomplete="current-password" />
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-password-toggle
+                            data-show-label="@L["Auth_ShowPassword"]"
+                            data-hide-label="@L["Auth_HidePassword"]"
+                            aria-label="@L["Auth_ShowPassword"]"
+                            aria-pressed="false">@L["Auth_ShowPassword"]</button>
+                </div>
+                <span asp-validation-for="ChangePassword.CurrentPassword" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="ChangePassword.NewPassword" class="form-label">@L["Settings_PasswordChange_NewPassword"]</label>
+                <p id="change-password-requirement" class="form-text">@L["Settings_PasswordChange_Requirement"]</p>
+                <div class="input-group">
+                    <input asp-for="ChangePassword.NewPassword"
+                           class="form-control"
+                           autocomplete="new-password"
+                           aria-describedby="change-password-requirement" />
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-password-toggle
+                            data-show-label="@L["Auth_ShowPassword"]"
+                            data-hide-label="@L["Auth_HidePassword"]"
+                            aria-label="@L["Auth_ShowPassword"]"
+                            aria-pressed="false">@L["Auth_ShowPassword"]</button>
+                </div>
+                <span asp-validation-for="ChangePassword.NewPassword" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="ChangePassword.ConfirmNewPassword" class="form-label">@L["Settings_PasswordChange_ConfirmNewPassword"]</label>
+                <div class="input-group">
+                    <input asp-for="ChangePassword.ConfirmNewPassword" class="form-control" autocomplete="new-password" />
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-password-toggle
+                            data-show-label="@L["Auth_ShowPassword"]"
+                            data-hide-label="@L["Auth_HidePassword"]"
+                            aria-label="@L["Auth_ShowPassword"]"
+                            aria-pressed="false">@L["Auth_ShowPassword"]</button>
+                </div>
+                <span asp-validation-for="ChangePassword.ConfirmNewPassword" class="text-danger"></span>
+            </div>
+            <button type="submit" class="btn btn-primary" data-password-change-submit="true">
+                <span data-password-change-submit-label="true" aria-live="polite">@L["Settings_PasswordChange_Submit"]</span>
+            </button>
+        </form>
+    </div>
 </section>
 
 <section class="settings-section" aria-labelledby="backup-heading">
@@ -107,17 +169,13 @@
 
     <div class="settings-placeholder">
         <div>
-            <h3 class="h5">Schimbă parola</h3>
-            <p class="text-muted mb-0">Această opțiune va fi disponibilă în curând.</p>
-        </div>
-        <span class="settings-coming-soon">În curând</span>
-    </div>
-
-    <div class="settings-placeholder">
-        <div>
             <h3 class="h5">Șterge contul</h3>
             <p class="text-muted mb-0">Ștergerea permanentă a contului va fi disponibilă în curând.</p>
         </div>
         <span class="settings-coming-soon">În curând</span>
     </div>
 </section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

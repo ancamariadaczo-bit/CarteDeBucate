@@ -53,6 +53,30 @@ public class FakeUserRepository : IUserRepository
         return true;
     }
 
+    public bool UpdatePassword(UserPasswordUpdate update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        User? user = GetById(update.UserId);
+
+        if (user is null ||
+            !string.Equals(
+                user.PasswordHash,
+                update.ExpectedPasswordHash,
+                StringComparison.Ordinal) ||
+            !string.Equals(
+                user.PasswordSalt,
+                update.ExpectedPasswordSalt,
+                StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        user.PasswordHash = update.ReplacementPasswordHash;
+        user.PasswordSalt = update.ReplacementPasswordSalt;
+        return true;
+    }
+
     public bool UpdatePreferredCulture(int userId, string preferredCulture)
     {
         User? user = GetById(userId);

@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 
 public sealed class AccountRegistrationService : IAccountRegistrationService
 {
-    public const int MinimumPasswordLength = 12;
     private const int TokenSize = 32;
     private const int EncodedTokenLength = 43;
     private const string ConfirmationPath = "/Account/VerifyEmail";
@@ -257,7 +256,7 @@ public sealed class AccountRegistrationService : IAccountRegistrationService
                 AccountRegistrationServiceResultCode.PasswordRequired);
         }
 
-        if (input.Password.Length < MinimumPasswordLength)
+        if (!PasswordPolicy.MeetsRequirements(input.Password))
         {
             return new AccountRegistrationServiceResult(
                 AccountRegistrationServiceResultCode.PasswordTooShort);
