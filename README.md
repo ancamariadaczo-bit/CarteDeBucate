@@ -87,6 +87,13 @@ email links and the development import origins at those ports, so several
 worktrees can run at the same time. Work on the Chrome extension in the main
 checkout.
 
+Locally the app sends no real email. Account emails, such as email
+verification and email change, stay in memory, and in Development each one is
+also written to the console: recipient, subject and plain-text body, with the
+link to open. To send real emails, set `Resend:Enabled` to `true`, `Resend:ApiToken`
+in user secrets and `Resend:FromAddress` to a sender on a domain verified in
+Resend.
+
 Some steps need a person, and the setup script stops and says so:
 
 * installing the .NET 10 SDK, on macOS with `brew install dotnet@10`;

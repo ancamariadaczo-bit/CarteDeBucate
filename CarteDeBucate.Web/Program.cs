@@ -122,9 +122,15 @@ if (resendOptions.Enabled)
 {
     builder.Services.AddResendEmailDelivery(resendOptions);
 }
+else if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSingleton<IEmailSender>(serviceProvider =>
+        new InMemoryEmailSender(
+            serviceProvider.GetRequiredService<ILogger<InMemoryEmailSender>>()));
+}
 else
 {
-    builder.Services.AddSingleton<IEmailSender, InMemoryEmailSender>();
+    builder.Services.AddSingleton<IEmailSender>(_ => new InMemoryEmailSender());
 }
 
 RecipePhotoOptions recipePhotoOptions = new();
