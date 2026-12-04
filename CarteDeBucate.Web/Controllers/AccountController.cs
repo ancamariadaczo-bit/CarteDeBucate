@@ -14,15 +14,18 @@ public class AccountController : Controller
 {
     private readonly IAuthenticationService _authenticationService;
     private readonly IAccountRegistrationService _accountRegistrationService;
+    private readonly IGlobalSessionInvalidationService _globalSessionInvalidationService;
     private readonly ILogger<AccountController> _logger;
 
     public AccountController(
         IAuthenticationService authenticationService,
         IAccountRegistrationService accountRegistrationService,
+        IGlobalSessionInvalidationService globalSessionInvalidationService,
         ILogger<AccountController> logger)
     {
         _authenticationService = authenticationService;
         _accountRegistrationService = accountRegistrationService;
+        _globalSessionInvalidationService = globalSessionInvalidationService;
         _logger = logger;
     }
 
@@ -282,6 +285,45 @@ public class AccountController : Controller
 
         _logger.LogInformation(
             "User logout succeeded. User identifier: {UserId}",
+            userId);
+
+        return RedirectToAction(nameof(Login));
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SignOutFromAllDevices()
+    {
+        Claim[] userIdClaims = User.FindAll(ClaimTypes.NameIdentifier).ToArray();
+
+        if (userIdClaims.Length != 1
+            || !int.TryParse(
+                userIdClaims[0].Value,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out int userId)
+            || userId <= 0)
+        {
+            return Forbid();
+        }
+
+        if (!_globalSessionInvalidationService.InvalidateAllSessions(userId))
+        {
+            TempData["ErrorMessage"] = SharedMessages.AuthSessionInvalidationFailed;
+
+            _logger.LogWarning(
+                "Global session invalidation failed. User identifier: {UserId}",
+                userId);
+
+            return RedirectToAction(nameof(SettingsController.Index), "Settings");
+        }
+
+        _authenticationService.Logout();
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+        _logger.LogInformation(
+            "Global session invalidation succeeded. User identifier: {UserId}",
             userId);
 
         return RedirectToAction(nameof(Login));

@@ -8,6 +8,8 @@ document.addEventListener("DOMContentLoaded", () => {
         "form[data-track-unsaved-changes='true']");
     const importRecipeForm = document.querySelector(
         "form[data-import-recipe-form='true']");
+    const globalSignOutForm = document.querySelector(
+        "form[data-global-sign-out-form='true']");
 
     editableForms.forEach((form) => {
         form.dataset.hasUnsavedChanges = "false";
@@ -26,6 +28,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (importRecipeForm !== null) {
         importRecipeForm.addEventListener("submit", showImportLoadingState);
+    }
+
+    if (globalSignOutForm !== null) {
+        globalSignOutForm.addEventListener("submit", confirmGlobalSignOut);
     }
 });
 
@@ -97,6 +103,40 @@ function showImportLoadingState(event) {
 
     if (spinner !== null) {
         spinner.classList.remove("d-none");
+    }
+}
+
+function confirmGlobalSignOut(event) {
+    const form = event.currentTarget;
+
+    if (!form.checkValidity()) {
+        return;
+    }
+
+    if (form.dataset.submitted === "true") {
+        event.preventDefault();
+        return;
+    }
+
+    if (!window.confirm(form.dataset.confirmationMessage)) {
+        event.preventDefault();
+        return;
+    }
+
+    const submitButton = form.querySelector(
+        "button[data-global-sign-out-submit='true']");
+    const submitLabel = form.querySelector(
+        "[data-global-sign-out-submit-label='true']");
+
+    form.dataset.submitted = "true";
+    form.setAttribute("aria-busy", "true");
+
+    if (submitButton !== null) {
+        submitButton.disabled = true;
+    }
+
+    if (submitLabel !== null) {
+        submitLabel.textContent = form.dataset.submittingLabel;
     }
 }
 
