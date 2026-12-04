@@ -943,7 +943,8 @@ public class AccountControllerTests
     {
         IHeaderDictionary headers = controller.Response.Headers;
         Assert.Equal("no-referrer", headers["Referrer-Policy"].ToString());
-        Assert.Equal("no-store", headers.CacheControl.ToString());
+        Assert.Equal("no-cache, no-store", headers.CacheControl.ToString());
+        Assert.Equal("no-cache", headers.Pragma.ToString());
         Assert.Equal("noindex, nofollow", headers["X-Robots-Tag"].ToString());
     }
 

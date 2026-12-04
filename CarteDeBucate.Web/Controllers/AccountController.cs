@@ -385,7 +385,8 @@ public class AccountController : Controller
     private void SetResetPasswordPageHeaders()
     {
         Response.Headers["Referrer-Policy"] = "no-referrer";
-        Response.Headers.CacheControl = "no-store";
+        Response.Headers.CacheControl = "no-cache, no-store";
+        Response.Headers.Pragma = "no-cache";
         Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
     }
 
