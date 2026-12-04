@@ -108,4 +108,23 @@ public class EmailTemplateRendererTests
 
         Assert.Throws<ArgumentException>(() => _renderer.Render(request));
     }
+
+    [Fact]
+    public void RenderPasswordChangedNotification_ShouldNotRequireSubstitutionValues()
+    {
+        RenderedEmailTemplate englishTemplate = _renderer.Render(
+            new EmailTemplateRenderRequest(
+                EmailTemplateId.PasswordChangedNotification,
+                "en-US"));
+        RenderedEmailTemplate romanianTemplate = _renderer.Render(
+            new EmailTemplateRenderRequest(
+                EmailTemplateId.PasswordChangedNotification,
+                "ro-RO"));
+
+        Assert.Equal("Your CarteDeBucate password changed", englishTemplate.Subject);
+        Assert.Contains("password was changed", englishTemplate.HtmlBody);
+        Assert.Contains("contact support", englishTemplate.PlainTextBody);
+        Assert.DoesNotContain("{0}", englishTemplate.HtmlBody);
+        Assert.Equal(englishTemplate, romanianTemplate);
+    }
 }

@@ -61,4 +61,16 @@ If you did not ask for this, ignore this email. Your password stays the same.</v
 
 If you did not make this change, contact support immediately.</value>
   </data>
+  <data name="PasswordChangedNotification_Subject" xml:space="preserve">
+    <value>Your CarteDeBucate password changed</value>
+  </data>
+  <data name="PasswordChangedNotification_HtmlBody" xml:space="preserve">
+    <value><![CDATA[<p>Your CarteDeBucate password was changed.</p>
+<p>If you did not make this change, contact support immediately.</p>]]></value>
+  </data>
+  <data name="PasswordChangedNotification_PlainTextBody" xml:space="preserve">
+    <value>Your CarteDeBucate password was changed.
+
+If you did not make this change, contact support immediately.</value>
+  </data>
 </root>

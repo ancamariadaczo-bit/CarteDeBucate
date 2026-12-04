@@ -123,7 +123,6 @@ public class AccountRegistrationServiceTests
 
     [Theory]
     [InlineData("not-an-email", "a-secure-password", "a-secure-password", AccountRegistrationServiceResultCode.InvalidEmail)]
-    [InlineData("anca@example.com", "too-short", "too-short", AccountRegistrationServiceResultCode.PasswordTooShort)]
     [InlineData("anca@example.com", "a-secure-password", "different-password", AccountRegistrationServiceResultCode.PasswordConfirmationMismatch)]
     public async Task RegisterAsync_WithInvalidInput_ShouldRejectBeforePersistence(
         string email,
@@ -149,6 +148,52 @@ public class AccountRegistrationServiceTests
         Assert.Equal(expectedCode, result.Code);
         Assert.Null(repository.RegistrationRequest);
         Assert.Empty(emailSender.SentMessages);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_WhenPasswordIsShorterThanThePolicy_ShouldRejectBeforePersistence()
+    {
+        string password = new('a', PasswordPolicy.MinimumLength - 1);
+        RecordingAccountRepository repository = new();
+        FakeEmailSender emailSender = new();
+        AccountRegistrationService service = CreateService(
+            repository,
+            new RecordingLinkBuilder(),
+            new RecordingTemplateRenderer(),
+            emailSender);
+
+        AccountRegistrationServiceResult result = await service.RegisterAsync(
+            new AccountRegistrationInput(
+                "anca@example.com",
+                password,
+                password,
+                "en-US"));
+
+        Assert.Equal(AccountRegistrationServiceResultCode.PasswordTooShort, result.Code);
+        Assert.Null(repository.RegistrationRequest);
+        Assert.Empty(emailSender.SentMessages);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_WhenPasswordMeetsThePolicyExactly_ShouldRegister()
+    {
+        string password = new('a', PasswordPolicy.MinimumLength);
+        RecordingAccountRepository repository = new();
+        AccountRegistrationService service = CreateService(
+            repository,
+            new RecordingLinkBuilder(),
+            new RecordingTemplateRenderer(),
+            new FakeEmailSender());
+
+        AccountRegistrationServiceResult result = await service.RegisterAsync(
+            new AccountRegistrationInput(
+                "anca@example.com",
+                password,
+                password,
+                "en-US"));
+
+        Assert.Equal(AccountRegistrationServiceResultCode.Success, result.Code);
+        Assert.NotNull(repository.RegistrationRequest);
     }
 
     [Fact]

@@ -10,6 +10,7 @@ public static class AuthenticationRateLimitPolicies
     public const string ResendVerification = "authentication-resend-verification";
     public const string EmailVerification = "authentication-email-verification";
     public const string EmailChange = "authentication-email-change";
+    public const string PasswordChange = "authentication-password-change";
     public const string Login = "authentication-login";
 }
 
@@ -44,6 +45,9 @@ public static class AuthenticationRateLimitServiceCollectionExtensions
                 AuthenticationRateLimitPolicies.EmailChange,
                 CreateEmailChangePolicy);
             options.AddPolicy(
+                AuthenticationRateLimitPolicies.PasswordChange,
+                CreatePasswordChangePolicy);
+            options.AddPolicy(
                 AuthenticationRateLimitPolicies.Login,
                 context => CreateIpPolicy(context, 10, TimeSpan.FromMinutes(10)));
         });
@@ -72,6 +76,19 @@ public static class AuthenticationRateLimitServiceCollectionExtensions
         return RateLimitPartition.GetFixedWindowLimiter(
             partitionKey,
             _ => CreateFixedWindowOptions(3, TimeSpan.FromHours(1)));
+    }
+
+    private static RateLimitPartition<string> CreatePasswordChangePolicy(
+        HttpContext context)
+    {
+        string? userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        string partitionKey = string.IsNullOrWhiteSpace(userId)
+            ? GetClientIpPartitionKey(context)
+            : $"user:{userId}";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey,
+            _ => CreateFixedWindowOptions(5, TimeSpan.FromHours(1)));
     }
 
     private static FixedWindowRateLimiterOptions CreateFixedWindowOptions(

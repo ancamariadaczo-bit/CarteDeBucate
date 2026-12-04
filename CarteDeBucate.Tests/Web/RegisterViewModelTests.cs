@@ -47,11 +47,11 @@ public class RegisterViewModelTests
     }
 
     [Fact]
-    public void Password_WhenShorterThanTwelveCharacters_ShouldReturnLengthError()
+    public void Password_WhenShorterThanThePolicy_ShouldReturnLengthError()
     {
         RegisterViewModel model = CreateValidModel();
-        model.Password = "too-short";
-        model.ConfirmPassword = "too-short";
+        model.Password = new string('a', PasswordPolicy.MinimumLength - 1);
+        model.ConfirmPassword = model.Password;
 
         List<ValidationResult> results = Validate(model);
 
@@ -59,6 +59,21 @@ public class RegisterViewModelTests
             results,
             result => HasError(result, nameof(RegisterViewModel.Password),
                 ValidationMessages.RegistrationPasswordLength));
+    }
+
+    [Fact]
+    public void Password_WhenItMeetsThePolicyExactly_ShouldPassLengthValidation()
+    {
+        RegisterViewModel model = CreateValidModel();
+        model.Password = new string('a', PasswordPolicy.MinimumLength);
+        model.ConfirmPassword = model.Password;
+
+        List<ValidationResult> results = Validate(model);
+
+        Assert.DoesNotContain(
+            results,
+            result => result.MemberNames.Contains(nameof(RegisterViewModel.Password))
+                && result.ErrorMessage == ValidationMessages.RegistrationPasswordLength);
     }
 
     [Fact]

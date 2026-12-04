@@ -914,7 +914,7 @@ test("reports save and navigation callback errors without leaving the editor", a
     }
 });
 
-test("the real edit entrypoint composes authentication, Cookbook saving, print, and close effects", async () => {
+test("the real edit entrypoint synchronizes authentication, Cookbook saving, print, and close effects", async () => {
     const [html, script] = await Promise.all([
         readFile(editHtmlPath, "utf8"),
         readFile(editScriptPath, "utf8")
@@ -937,6 +937,11 @@ test("the real edit entrypoint composes authentication, Cookbook saving, print, 
     assert.match(script, /chrome\.runtime\.sendMessage\(\{\s*type: "LOGIN"/);
     assert.match(script, /resolveAuthenticationState\(\{/);
     assert.match(script, /initialIsAuthenticationResolved:\s*false/);
+    assert.match(script, /getAuthenticationStateFromStorageChange\(/);
+    assert.match(script, /chrome\.storage\.onChanged\.addListener\(handleStorageChange\)/);
+    assert.match(script, /chrome\.storage\.onChanged\.removeListener\(handleStorageChange\)/);
+    assert.match(script, /authenticationStateRevision\s*\+=\s*1/);
+    assert.match(script, /authenticationStateRevision\s*===\s*initialAuthenticationRevision/);
     assert.match(script, /getAccessToken\(\)/);
     assert.match(
         script,
