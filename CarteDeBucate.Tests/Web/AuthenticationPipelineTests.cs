@@ -545,6 +545,106 @@ public class AuthenticationPipelineTests
     }
 
     [Fact]
+    public async Task PasswordReset_ShouldRejectEarlierSessionsAndAllowOnlyTheNewPasswordToSignIn()
+    {
+        const string newPassword = "pipeline-reset-password";
+        using AuthenticationApiWebApplicationFactory factory = new();
+        string cookieBeforeReset = factory.CreateCookie(
+            AuthenticationApiWebApplicationFactory.UserAId,
+            AuthenticationApiWebApplicationFactory.UserAEmail,
+            securityVersion: 1);
+
+        using HttpClient requestClient = CreateClient(factory);
+        AntiForgeryForm requestForm = await GetPostFormAsync(
+            requestClient,
+            "/Account/ForgotPassword",
+            "/Account/ForgotPassword");
+        using HttpRequestMessage resetRequest = CreateRequestWithCookie(
+            HttpMethod.Post,
+            "/Account/ForgotPassword",
+            requestForm.Cookie);
+        resetRequest.Content = new FormUrlEncodedContent(
+        [
+            new KeyValuePair<string, string>(
+                "__RequestVerificationToken",
+                requestForm.Token),
+            new KeyValuePair<string, string>(
+                "Email",
+                AuthenticationApiWebApplicationFactory.UserAEmail)
+        ]);
+        HttpResponseMessage resetRequestResponse = await requestClient.SendAsync(resetRequest);
+
+        Assert.Equal(HttpStatusCode.Found, resetRequestResponse.StatusCode);
+        Assert.Equal(
+            "/Account/ForgotPasswordSent",
+            resetRequestResponse.Headers.Location?.OriginalString);
+
+        string resetPath = GetPasswordResetPathFromEmail(factory);
+        using HttpClient confirmClient = CreateClient(factory);
+        AntiForgeryForm confirmForm = await GetPostFormAsync(
+            confirmClient,
+            resetPath,
+            "/Account/ResetPassword");
+        using HttpRequestMessage confirmRequest = CreateRequestWithCookie(
+            HttpMethod.Post,
+            "/Account/ResetPassword",
+            confirmForm.Cookie);
+        confirmRequest.Content = new FormUrlEncodedContent(
+        [
+            new KeyValuePair<string, string>(
+                "__RequestVerificationToken",
+                confirmForm.Token),
+            new KeyValuePair<string, string>(
+                "Token",
+                resetPath[(resetPath.IndexOf('=') + 1)..]),
+            new KeyValuePair<string, string>("Password", newPassword),
+            new KeyValuePair<string, string>("ConfirmPassword", newPassword)
+        ]);
+        HttpResponseMessage confirmResponse = await confirmClient.SendAsync(confirmRequest);
+
+        Assert.Equal(HttpStatusCode.Found, confirmResponse.StatusCode);
+        Assert.Equal(
+            "/Account/PasswordResetDone",
+            confirmResponse.Headers.Location?.OriginalString);
+
+        using HttpClient staleCookieClient = CreateClient(factory);
+        using HttpRequestMessage staleCookieRequest = CreateRequestWithCookie(
+            HttpMethod.Get,
+            "/Settings",
+            cookieBeforeReset);
+        HttpResponseMessage staleCookieResponse = await staleCookieClient.SendAsync(
+            staleCookieRequest);
+
+        Assert.Equal(HttpStatusCode.Found, staleCookieResponse.StatusCode);
+        Assert.Equal(
+            "/Account/Login",
+            staleCookieResponse.Headers.Location?.AbsolutePath);
+
+        using HttpClient reusedLinkClient = CreateClient(factory);
+        HttpResponseMessage reusedLinkResponse = await reusedLinkClient.GetAsync(resetPath);
+
+        Assert.Equal(HttpStatusCode.Found, reusedLinkResponse.StatusCode);
+        Assert.Equal(
+            "/Account/PasswordResetInvalid",
+            reusedLinkResponse.Headers.Location?.OriginalString);
+
+        using HttpClient oldPasswordLoginClient = CreateClient(factory);
+        using HttpClient newPasswordLoginClient = CreateClient(factory);
+        HttpResponseMessage oldPasswordLogin = await SubmitLoginAsync(
+            factory,
+            AuthenticationApiWebApplicationFactory.UserAPassword,
+            oldPasswordLoginClient);
+        HttpResponseMessage newPasswordLogin = await SubmitLoginAsync(
+            factory,
+            newPassword,
+            newPasswordLoginClient);
+
+        Assert.Equal(HttpStatusCode.OK, oldPasswordLogin.StatusCode);
+        Assert.Equal(HttpStatusCode.Found, newPasswordLogin.StatusCode);
+        Assert.Equal("/Recipes", newPasswordLogin.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
     public async Task ChangePassword_WithoutAuthenticationOrAntiForgeryToken_ShouldNotChangeCredentials()
     {
         using AuthenticationApiWebApplicationFactory factory = new();
@@ -859,6 +959,22 @@ public class AuthenticationPipelineTests
             "/Settings",
             "/Settings/ChangePassword",
             authenticationCookie);
+    }
+
+    private static string GetPasswordResetPathFromEmail(
+        AuthenticationApiWebApplicationFactory factory)
+    {
+        InMemoryEmailSender emailSender = Assert.IsType<InMemoryEmailSender>(
+            factory.Services.GetRequiredService<IEmailSender>());
+        EmailMessage resetEmail = Assert.Single(
+            emailSender.SentMessages,
+            message => message.Recipient == AuthenticationApiWebApplicationFactory.UserAEmail);
+        Match linkMatch = Regex.Match(
+            resetEmail.PlainTextBody,
+            "https://integration\\.example\\.test(?<path>/Account/ResetPassword\\?token=[A-Za-z0-9_-]+)");
+        Assert.True(linkMatch.Success, "The password reset email did not contain a reset link.");
+
+        return linkMatch.Groups["path"].Value;
     }
 
     private static async Task<string> SignInAndGetCookieAsync(

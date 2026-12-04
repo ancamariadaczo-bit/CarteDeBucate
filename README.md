@@ -25,6 +25,7 @@ The project currently supports:
 * searching the recipe library and browsing longer result lists page by page
 * exporting recipes to a JSON backup and importing them again later
 * registering and verifying email-based accounts, including safe email-address changes
+* resetting a forgotten password through a link sent by email
 * keeping each user's recipes separate when authentication is enabled
 * storing application data in SQLite
 * extracting, reviewing and printing recipes with the Recipe Clipper Chrome extension
@@ -86,6 +87,13 @@ written by the setup script to the git-ignored file `.dev-ports`
 email links and the development import origins at those ports, so several
 worktrees can run at the same time. Work on the Chrome extension in the main
 checkout.
+
+To try the password reset locally, open Log in, choose "Forgot your
+password?" and enter the address of an account in your local database. In
+Development no email is sent: the reset email, with its link, is written to
+the backend's console. Open the link to choose a new password. The link works
+for one hour and only once, and saving the new password signs the account out
+everywhere.
 
 Some steps need a person, and the setup script stops and says so:
 
