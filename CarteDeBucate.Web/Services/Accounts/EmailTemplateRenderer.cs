@@ -16,6 +16,8 @@ public sealed class EmailTemplateRenderer : IEmailTemplateRenderer
                 RenderConfirmationTemplate("RegistrationVerification", request, culture),
             EmailTemplateId.EmailChangeVerification =>
                 RenderConfirmationTemplate("EmailChangeVerification", request, culture),
+            EmailTemplateId.PasswordReset =>
+                RenderConfirmationTemplate("PasswordReset", request, culture),
             EmailTemplateId.PreviousAddressChangeNotification =>
                 RenderPreviousAddressChangeNotification(request, culture),
             _ => throw new ArgumentOutOfRangeException(nameof(request))
