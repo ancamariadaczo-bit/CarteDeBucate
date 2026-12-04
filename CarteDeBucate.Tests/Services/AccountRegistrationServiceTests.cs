@@ -430,6 +430,16 @@ public class AccountRegistrationServiceTests
             int userId,
             byte[] tokenHash,
             DateTime confirmedAtUtc) => throw new NotSupportedException();
+
+        public PasswordResetRequestResult RequestPasswordReset(PasswordResetRequest request) =>
+            throw new NotSupportedException();
+
+        public PasswordResetReviewResult ReviewPasswordReset(
+            byte[] tokenHash,
+            DateTime reviewedAtUtc) => throw new NotSupportedException();
+
+        public PasswordResetConfirmationResult ConfirmPasswordReset(
+            PasswordResetConfirmation confirmation) => throw new NotSupportedException();
     }
 
     private sealed class RecordingLinkBuilder : IAccountLinkBuilder

@@ -28,4 +28,10 @@ public interface IAccountRepository
         int userId,
         byte[] tokenHash,
         DateTime confirmedAtUtc);
+
+    PasswordResetRequestResult RequestPasswordReset(PasswordResetRequest request);
+
+    PasswordResetReviewResult ReviewPasswordReset(byte[] tokenHash, DateTime reviewedAtUtc);
+
+    PasswordResetConfirmationResult ConfirmPasswordReset(PasswordResetConfirmation confirmation);
 }
