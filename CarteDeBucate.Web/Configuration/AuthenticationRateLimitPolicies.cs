@@ -11,6 +11,8 @@ public static class AuthenticationRateLimitPolicies
     public const string EmailVerification = "authentication-email-verification";
     public const string EmailChange = "authentication-email-change";
     public const string PasswordChange = "authentication-password-change";
+    public const string PasswordResetRequest = "authentication-password-reset-request";
+    public const string PasswordResetConfirmation = "authentication-password-reset-confirmation";
     public const string Login = "authentication-login";
 }
 
@@ -47,6 +49,12 @@ public static class AuthenticationRateLimitServiceCollectionExtensions
             options.AddPolicy(
                 AuthenticationRateLimitPolicies.PasswordChange,
                 CreatePasswordChangePolicy);
+            options.AddPolicy(
+                AuthenticationRateLimitPolicies.PasswordResetRequest,
+                context => CreateIpPolicy(context, 5, TimeSpan.FromHours(1)));
+            options.AddPolicy(
+                AuthenticationRateLimitPolicies.PasswordResetConfirmation,
+                context => CreateIpPolicy(context, 10, TimeSpan.FromMinutes(10)));
             options.AddPolicy(
                 AuthenticationRateLimitPolicies.Login,
                 context => CreateIpPolicy(context, 10, TimeSpan.FromMinutes(10)));
