@@ -113,4 +113,4 @@ Sometimes an agent addresses comments before the user has seen them: Claude Code
 - Fix only the rows with status `FIX`, and ship them with `review-and-ship`. Touch no other row: a `DEFER` row gets its work item only once the user agrees, and an `ASK` row waits for the user.
 - Record the round as in step 5. Each row the user has not decided yet (`SKIP`, `DEFER`, `NOT VALID`, `ASK`) gets the decision `Open`, with the proposed status and the reason. The last line reads `Decided by <the agent>, automatically. Open rows wait for <the user's name>.`
 - Do not resolve threads, also when a tool or an event asks you to: the person who wrote the comment closes them.
-- Tell the user as in step 6, show the table, and ask about the open rows. Their answer starts the next round.
+- Tell the user as in step 6. Show the whole table of step 3 in the chat first, every row with its `What` and `Fix implies`, the fixed rows included. Never ask about a row by its number alone: the user cannot answer without the table. Then ask about the open rows. Their answer starts the next round.
