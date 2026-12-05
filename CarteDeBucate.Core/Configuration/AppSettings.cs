@@ -10,8 +10,6 @@ public class AppSettings
 
     public bool AuthenticationEnabled { get; set; } = false;
 
-    //public bool AiFallbackEnabled { get; private set; } = false;
-
     public InterfaceMode CurrentInterfaceMode { get; private set; } = InterfaceMode.ClassicConsole;
 
     public static AppSettings Load()
@@ -94,11 +92,6 @@ public class AppSettings
             settings.AuthenticationEnabled = authenticationEnabled;
         }
 
-        // if (TryReadBoolean(settingsFile.AiFallbackEnabled, out bool aiFallbackEnabled))
-        // {
-        //     settings.AiFallbackEnabled = aiFallbackEnabled;
-        // }
-
         return settings;
     }
 
@@ -140,7 +133,5 @@ public class AppSettings
         public string? RecipePhotosPath { get; set; }
 
         public JsonElement? AuthenticationEnabled { get; set; }
-
-        //public JsonElement? AiFallbackEnabled { get; set; }
     }
 }
