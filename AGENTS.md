@@ -119,7 +119,7 @@ Work items are in Plane, project CDB. They move through the columns from left to
 | Grooming | Someone is writing the specification right now: PRD, HLD, DTD, sub-items. | The person or agent writing it |
 | Ready for dev | Fully specified. Work may start. | The agent that created the sub-items, right after creating them, without asking; or a person |
 | In Progress | Someone is implementing it. | The person or agent who starts |
-| In Review | A pull request is ready for review. | The person or agent who opened it |
+| In Review | A pull request is ready for review. | The person or agent who made it ready for review |
 | Done | The pull request is merged. | The person or agent who merged it |
 | Won't Do | Dropped, with the reason in a comment. Also for dropped ideas. | A person only |
 
@@ -152,7 +152,7 @@ Pushing a branch and shipping it are different steps. Only shipping asks a perso
 
 - Push or open a draft only when a person asks for it. Never choose them yourself to skip the checks: when an implementation is done, ship it.
 - Whatever the step, never push to `main` and never force push.
-- Every push to a branch whose pull request is ready for review is shipping. When a person wants to push unfinished work to it, ask whether to turn it back into a draft first (`gh pr ready --undo`); marking it ready again runs the automatic review again.
+- Every push to a branch whose pull request is ready for review is shipping. When a person wants to push unfinished work to it, ask whether to turn it back into a draft first (`gh pr ready --undo`); marking it ready again runs the automatic review again. If they say no, ship it with `$review-and-ship`.
 - "Push", "push the branch" or "so I can continue elsewhere" mean push. "Open a draft" means a draft pull request. "Ship it", "open a PR", "ready for review" and "we are done" mean ship. When the words do not settle it, ask.
 
 ## Secrets

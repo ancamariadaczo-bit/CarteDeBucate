@@ -1,11 +1,11 @@
 ---
 name: run-checks
-description: Run the automatic checks of this repository (formatting, analyzers, build, all tests, coverage) and act on the result. Use before every push, as a step of review-and-ship, and whenever you need to know that the code is sound: after an implementation, after a fix, or when the user says "run the checks" or "run the tests".
+description: Run the automatic checks of this repository (formatting, analyzers, build, all tests, coverage) and act on the result. Use before shipping, as a step of review-and-ship, and whenever you need to know that the code is sound: after an implementation, after a fix, or when the user says "run the checks" or "run the tests".
 ---
 
 # Run the checks
 
-The automatic checks say whether the code is sound: formatting, analyzers, the build, every test and coverage. They run here before a push and again on GitHub for every pull request. This skill runs them, or skips them when only Markdown files changed, and says what to do with the result. `review-and-ship` calls it; you can also run it alone.
+The automatic checks say whether the code is sound: formatting, analyzers, the build, every test and coverage. They run here before shipping and again on GitHub for every pull request. This skill runs them, or skips them when only Markdown files changed, and says what to do with the result. `review-and-ship` calls it; you can also run it alone.
 
 This file is different in each repository of the project, because each one has its own checks.
 
