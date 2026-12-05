@@ -1,13 +1,13 @@
 ---
 name: pr-fix
-description: Go through the comments on a pull request in Carte de bucate, judge each one, agree with the user what to fix, fix it, and record the decisions on the pull request. Use whenever the user wants the comments or review feedback on a pull request handled, by any agent, also when they do not name the skill: "fix the comments", "fix the PR comments", "look at the review comments", "review the comments", "address the feedback", "what did the review say", "go through Claude's review", "handle the comments on PR 12". Do not use to review code that has no comments yet; that is pr-review.
+description: Go through the comments on a pull request in Carte de bucate, judge each one, agree with the user what to fix, fix it, and record the decisions on the pull request. Use whenever the user wants the comments or review feedback on a pull request handled, by any agent, also when they do not name the skill: "fix the comments", "fix the PR comments", "look at the review comments", "review the comments", "address the feedback", "what did the review say", "go through Claude's review", "handle the comments on PR 12". Also run it on your own, right after you have addressed comments without asking the user first, for example when Claude Code's Auto-fix woke you on a new review comment. Do not use to review code that has no comments yet; that is pr-review.
 ---
 
 # Pull request fix
 
 Comments pile up on a pull request: the brief and the line comments of the automatic review (`pr-review`, full mode), and what people write. This skill turns them into decisions. The agent judges every comment, the user decides, the agent fixes what was agreed, and the pull request gets a record of what was accepted, what was rejected and why.
 
-The agent proposes and the user decides. Never change code before the user has answered the table. Never approve or merge.
+The agent proposes and the user decides. Never change code before the user has answered the table, except for `FIX` rows in an automatic round (see below). Never approve or merge.
 
 This file is the same in every repository of the project. The original is in `CarteDeBucate`; change it there first, then copy it.
 
@@ -97,10 +97,20 @@ This step is mandatory, also when nothing was fixed. Post one new comment in the
 Decided by <the user's name>. Applied by <the agent>.
 ```
 
-- `Decision` is exactly one of `Fixed`, `Rejected`, `Deferred`. `SKIP` and `NOT VALID` both end as `Rejected`, with the reason.
+- `Decision` is exactly one of `Fixed`, `Rejected`, `Deferred`, or `Open` in an automatic round. `SKIP` and `NOT VALID` both end as `Rejected`, with the reason.
 - Then leave a short reply on each line thread that has a row: the decision and the commit or the reason, in one line. Do not resolve the thread; the person who wrote the comment closes it.
 - Never write a secret value into the comment.
 
 ### 6. Tell the user
 
 End with what was fixed, the link to the comment, and what is still open. When findings of the automatic review were fixed, remind the user that the label `review-again` runs it again.
+
+## Automatic round
+
+Sometimes an agent addresses comments before the user has seen them: Claude Code's Auto-fix, for example, wakes the agent on a new review comment and lets it push a fix. Then this skill runs right after, so every round has the same record. Without the user, the steps change:
+
+- Collect and judge every comment as in steps 1 and 2. Do not stop after the table.
+- Fix only the rows with status `FIX`, and ship them with `review-and-ship`. Touch no other row: a `DEFER` row gets its work item only once the user agrees, and an `ASK` row waits for the user.
+- Record the round as in step 5. Each row the user has not decided yet (`SKIP`, `DEFER`, `NOT VALID`, `ASK`) gets the decision `Open`, with the proposed status and the reason. The last line reads `Decided by <the agent>, automatically. Open rows wait for <the user's name>.`
+- Do not resolve threads, also when a tool or an event asks you to: the person who wrote the comment closes them.
+- Tell the user as in step 6, show the table, and ask about the open rows. Their answer starts the next round.
