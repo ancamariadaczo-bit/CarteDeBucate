@@ -260,6 +260,16 @@ public sealed class AccountEmailServiceTests
             ConfirmationUserId = userId;
             return ConfirmationResult;
         }
+
+        public PasswordResetRequestResult RequestPasswordReset(PasswordResetRequest request) =>
+            throw new NotSupportedException();
+
+        public PasswordResetReviewResult ReviewPasswordReset(
+            byte[] tokenHash,
+            DateTime reviewedAtUtc) => throw new NotSupportedException();
+
+        public PasswordResetConfirmationResult ConfirmPasswordReset(
+            PasswordResetConfirmation confirmation) => throw new NotSupportedException();
     }
 
     private sealed class FixedLinkBuilder : IAccountLinkBuilder

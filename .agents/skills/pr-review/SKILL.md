@@ -1,23 +1,23 @@
 ---
 name: pr-review
-description: Review a change in Carte de bucate against the project's own rules in .agents/rules, with the language review skills in .agents/skills. Use for every code review in this project, by any agent. Quick mode before every push asks "is this code correct?"; full mode on a GitHub pull request asks "is this the right change, and is it ready to merge?".
+description: Review a change in Carte de bucate against the project's own rules in .agents/rules, with the language review skills in .agents/skills. Use for every code review in this project, by any agent. Quick mode before shipping asks "is this code correct?"; full mode on a GitHub pull request asks "is this the right change, and is it ready to merge?".
 ---
 
 # Pull request review
 
-Every change gets two reviews, and each asks its own question. Quick mode runs before every push and asks: is this code correct? Full mode runs on the pull request and asks: is this the right change, and is it ready to merge? The review only reads and reports. It never edits files, pushes, approves or merges. A person still reviews every pull request.
+Every change gets two reviews, and each asks its own question. Quick mode runs before shipping, that is, before a pull request becomes ready for review or gets new commits while it is, and asks: is this code correct? Full mode runs on the pull request and asks: is this the right change, and is it ready to merge? The review only reads and reports. It never edits files, pushes, approves or merges. A person still reviews every pull request.
 
 Formatting, the build, tests and coverage belong to the automatic checks, which the skill `run-checks` runs, not to either review. Do not report what a check already reports.
 
 This file is the same in every repository of the project. The original is in `CarteDeBucate`; change it there first, then copy it.
 
-The caller names the mode. When it does not, use quick mode before a push and full mode on a pull request.
+The caller names the mode. When it does not, use quick mode before shipping and full mode on a pull request.
 
-## Quick mode: before every push
+## Quick mode: before shipping
 
 - **Question:** is this code correct?
 - **Reviewer:** the author's own agent, as a step of the skill `review-and-ship`, which runs the checks first and pushes afterwards.
-- **Scope:** only the commits being pushed. A base given by the caller wins; `review-and-ship` passes one.
+- **Scope:** only the commits being shipped that nobody has reviewed yet. A base given by the caller wins; `review-and-ship` passes one.
 - **Written for:** the author, who fixes the findings at once.
 
 Steps:
@@ -44,7 +44,7 @@ Steps:
    - *Scope creep*: changes the work item does not ask for (*Build only what the ticket asks*, *Stay inside the ticket*). Judge against the `Scope from the work item` block. When it is empty, judge against the description, flag only plainly unrelated changes, and add a `description` finding that the block is missing.
    - *Wrong placement*: new code where similar code does not live (*Follow the structure that is there*), or a feature's inside used from outside its door (*Hide a lot behind a small door*).
    - *Duplicates*: a new helper, type or component when one already exists in the repository. Search before you report.
-   - *Rule breaks*: any rule in `.agents/rules`, including area rules such as tokens, building blocks or translation keys in `web.md`. A new package, npm dependency, GitHub Action or other outside code is a finding unless the description or a linked design names it. Dead or commented-out code, errors caught and dropped.
+   - *Rule breaks*: any rule in `.agents/rules`, including area rules such as tokens, building blocks or translation keys in `web.md`. A new package, npm dependency, GitHub Action or other outside code is a finding unless the description or a linked design names it. Dead or commented-out code, comments that principle 6 does not allow, errors caught and dropped.
    - *Weak tests*: see the test audit below.
    - *Unclear description*: one that does not say what changed and how it was verified.
 3. **Bug pass only when needed.** Do not redo the line-by-line bug hunt of quick mode. Do one, with the language skills as in quick mode, only when the description does not say `Local review ran: yes`, because then nobody hunted for bugs before the push. A bug you notice in passing is always reported, whether or not the bug pass ran.

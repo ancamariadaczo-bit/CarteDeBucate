@@ -114,15 +114,23 @@ builder.Services.AddSingleton<PasswordHasher>();
 builder.Services.AddSingleton<IEmailTemplateRenderer, EmailTemplateRenderer>();
 builder.Services.AddSingleton<IAccountLinkBuilder, AccountLinkBuilder>();
 builder.Services.AddScoped<IAccountRegistrationService, AccountRegistrationService>();
+builder.Services.AddScoped<IAccountPasswordResetService, AccountPasswordResetService>();
 builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
+builder.Services.AddScoped<IAccountPasswordService, AccountPasswordService>();
 
 if (resendOptions.Enabled)
 {
     builder.Services.AddResendEmailDelivery(resendOptions);
 }
+else if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSingleton<IEmailSender>(serviceProvider =>
+        new InMemoryEmailSender(
+            serviceProvider.GetRequiredService<ILogger<InMemoryEmailSender>>()));
+}
 else
 {
-    builder.Services.AddSingleton<IEmailSender, InMemoryEmailSender>();
+    builder.Services.AddSingleton<IEmailSender>(_ => new InMemoryEmailSender());
 }
 
 RecipePhotoOptions recipePhotoOptions = new();

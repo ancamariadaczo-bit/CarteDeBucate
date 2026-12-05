@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Globalization;
 using System.Security.Claims;
@@ -17,13 +18,16 @@ public class SettingsController : Controller
 {
     private readonly IUserRepository _userRepository;
     private readonly IAccountEmailService _accountEmailService;
+    private readonly IAccountPasswordService _accountPasswordService;
 
     public SettingsController(
         IUserRepository userRepository,
-        IAccountEmailService accountEmailService)
+        IAccountEmailService accountEmailService,
+        IAccountPasswordService accountPasswordService)
     {
         _userRepository = userRepository;
         _accountEmailService = accountEmailService;
+        _accountPasswordService = accountPasswordService;
     }
 
     [HttpGet]
@@ -126,6 +130,91 @@ public class SettingsController : Controller
 
         AddEmailChangeRequestError(result.Code);
         return View(nameof(Index), CreateIndexViewModel(user, emailChange: model));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting(AuthenticationRateLimitPolicies.PasswordChange)]
+    public async Task<IActionResult> ChangePassword(
+        [Bind(Prefix = nameof(SettingsIndexViewModel.ChangePassword))]
+        ChangePasswordViewModel model)
+    {
+        User? user = GetCurrentUser();
+
+        if (user is null)
+        {
+            return Forbid();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return PasswordChangeInvalidView(user, model);
+        }
+
+        AccountPasswordChangeResult result =
+            await _accountPasswordService.ChangePasswordAsync(
+                new AccountPasswordChangeInput(
+                    user.Id,
+                    model.CurrentPassword,
+                    model.NewPassword,
+                    model.ConfirmNewPassword,
+                    CultureInfo.CurrentUICulture.Name),
+                HttpContext.RequestAborted);
+
+        switch (result.Code)
+        {
+            case AccountPasswordChangeResultCode.Success:
+                TempData["SuccessMessage"] = SharedMessages.PasswordChangeSuccess;
+                return RedirectToAction(nameof(Index));
+            case AccountPasswordChangeResultCode.SuccessNotificationFailed:
+                TempData["SuccessMessage"] = SharedMessages.PasswordChangeSuccess;
+                TempData["WarningMessage"] = SharedMessages.PasswordChangeNotificationWarning;
+                return RedirectToAction(nameof(Index));
+            case AccountPasswordChangeResultCode.CurrentPasswordRequired:
+                ModelState.AddModelError(
+                    PasswordField(nameof(ChangePasswordViewModel.CurrentPassword)),
+                    ValidationMessages.ChangePasswordCurrentPasswordRequired);
+                break;
+            case AccountPasswordChangeResultCode.NewPasswordRequired:
+                ModelState.AddModelError(
+                    PasswordField(nameof(ChangePasswordViewModel.NewPassword)),
+                    ValidationMessages.ChangePasswordNewPasswordRequired);
+                break;
+            case AccountPasswordChangeResultCode.NewPasswordTooShort:
+                ModelState.AddModelError(
+                    PasswordField(nameof(ChangePasswordViewModel.NewPassword)),
+                    ValidationMessages.ChangePasswordNewPasswordLength);
+                break;
+            case AccountPasswordChangeResultCode.NewPasswordConfirmationRequired:
+                ModelState.AddModelError(
+                    PasswordField(nameof(ChangePasswordViewModel.ConfirmNewPassword)),
+                    ValidationMessages.ChangePasswordConfirmationRequired);
+                break;
+            case AccountPasswordChangeResultCode.NewPasswordConfirmationMismatch:
+                ModelState.AddModelError(
+                    PasswordField(nameof(ChangePasswordViewModel.ConfirmNewPassword)),
+                    ValidationMessages.ChangePasswordConfirmationMismatch);
+                break;
+            case AccountPasswordChangeResultCode.NewPasswordMatchesCurrent:
+                ModelState.AddModelError(
+                    PasswordField(nameof(ChangePasswordViewModel.NewPassword)),
+                    ValidationMessages.ChangePasswordNewPasswordMustDiffer);
+                break;
+            case AccountPasswordChangeResultCode.InvalidCurrentPassword:
+                ModelState.AddModelError(
+                    PasswordField(nameof(ChangePasswordViewModel.CurrentPassword)),
+                    ValidationMessages.CurrentPasswordInvalid);
+                break;
+            case AccountPasswordChangeResultCode.UserNotFound:
+            case AccountPasswordChangeResultCode.ConcurrentCredentialChange:
+                ModelState.AddModelError(string.Empty, SharedMessages.PasswordChangeFailed);
+                break;
+            default:
+                throw new InvalidOperationException(
+                    $"Unexpected password-change result: {result.Code}.");
+        }
+
+        return PasswordChangeInvalidView(user, model);
     }
 
     [HttpGet]
@@ -247,7 +336,8 @@ public class SettingsController : Controller
     private static SettingsIndexViewModel CreateIndexViewModel(
         User user,
         PreferredCultureViewModel? preferredCulture = null,
-        EmailChangeViewModel? emailChange = null)
+        EmailChangeViewModel? emailChange = null,
+        ChangePasswordViewModel? changePassword = null)
     {
         string culture = ApplicationLocalization
             .TryNormalizeSupportedCulture(user.PreferredCulture, out string storedCulture)
@@ -263,8 +353,37 @@ public class SettingsController : Controller
             {
                 PreferredCulture = culture
             },
-            EmailChange = emailChange ?? new EmailChangeViewModel()
+            EmailChange = emailChange ?? new EmailChangeViewModel(),
+            ChangePassword = changePassword ?? new ChangePasswordViewModel()
         };
+    }
+
+    private IActionResult PasswordChangeInvalidView(User user, ChangePasswordViewModel model)
+    {
+        ClearPasswordValues(model);
+        return View(nameof(Index), CreateIndexViewModel(user, changePassword: model));
+    }
+
+    private void ClearPasswordValues(ChangePasswordViewModel model)
+    {
+        model.CurrentPassword = string.Empty;
+        model.NewPassword = string.Empty;
+        model.ConfirmNewPassword = string.Empty;
+
+        foreach (string propertyName in new[]
+        {
+            nameof(ChangePasswordViewModel.CurrentPassword),
+            nameof(ChangePasswordViewModel.NewPassword),
+            nameof(ChangePasswordViewModel.ConfirmNewPassword)
+        })
+        {
+            ModelState.SetModelValue(PasswordField(propertyName), ValueProviderResult.None);
+        }
+    }
+
+    private static string PasswordField(string propertyName)
+    {
+        return $"{nameof(SettingsIndexViewModel.ChangePassword)}.{propertyName}";
     }
 
     private void AddEmailChangeRequestError(AccountEmailChangeRequestResultCode code)

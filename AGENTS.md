@@ -16,7 +16,7 @@ Skills. Load the `SKILL.md` when its case comes up:
 | Skill | When to use it | Path |
 | --- | --- | --- |
 | `pr-review` | Every code review: checks a change against `.agents/rules` and loads the language skills below | `.agents/skills/pr-review/SKILL.md` |
-| `review-and-ship` | Every time an implementation is done, without being asked: runs the checks, reviews the new commits, pushes, opens or updates the pull request and updates the work item. The only way to push | `.agents/skills/review-and-ship/SKILL.md` |
+| `review-and-ship` | Every time an implementation is done, without being asked: runs the checks, reviews the new commits, pushes, opens or updates the pull request and updates the work item. The only way to ship (see Pushing and shipping) | `.agents/skills/review-and-ship/SKILL.md` |
 | `run-checks` | Running the automatic checks of this repository and acting on the result. A step of `review-and-ship`, also usable alone | `.agents/skills/run-checks/SKILL.md` |
 | `pr-fix` | Handling the comments on a pull request: judges each one, agrees with the user what to fix, fixes it and records the decisions. Also when the user only says "fix the comments" | `.agents/skills/pr-fix/SKILL.md` |
 | `plane-page-edit` | Every change to part of an existing Plane page, such as marking it Ready or fixing a line. A script makes the edit in seconds; the Plane MCP stays for new pages and whole-page rewrites | `.agents/skills/plane-page-edit/SKILL.md` |
@@ -36,10 +36,10 @@ Skills. Load the `SKILL.md` when its case comes up:
 ## Code reviews
 
 - Use `$review-and-ship` every time an implementation is done. It runs the automatic checks with `$run-checks` (`./scripts/check.sh`), then the quick review, then pushes, opens or updates the pull request and updates the work item.
-- Use `$pr-review` for every code review in this repository. Quick mode runs before every push, as a step of `$review-and-ship`, and asks whether the code is correct: the author's agent hunts for defects in the new commits, then fills in the line `Local review ran:` in the pull request. Full mode runs on the pull request and asks whether it is the right change and ready to merge: a fresh reviewer checks scope, placement, duplicates, rules and tests, and writes a brief for the human reviewer. It loads `$dotnet-code-review` for C# and .NET and `$javascript-code-review` for JavaScript and the Chrome Extension.
+- Use `$pr-review` for every code review in this repository. Quick mode runs before shipping, as a step of `$review-and-ship`, and asks whether the code is correct: the author's agent hunts for defects in the new commits, then fills in the line `Local review ran:` in the pull request. Full mode runs on the pull request and asks whether it is the right change and ready to merge: a fresh reviewer checks scope, placement, duplicates, rules and tests, and writes a brief for the human reviewer. It loads `$dotnet-code-review` for C# and .NET and `$javascript-code-review` for JavaScript and the Chrome Extension.
 - Follow the workflow, severity levels and output format of the skills.
 - On GitHub, the workflow `PR review` runs full mode on each pull request with the Claude GitHub Action (Opus, medium effort). It posts its findings on their lines, and keeps one review comment per pull request that shows a review is running and then holds the brief. It runs once when a pull request is opened or leaves draft; adding the label `review-again` runs it again. It needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN`, set by a person.
-- Use `$pr-fix` to handle the comments on a pull request, from the automatic review and from people. It shows a table with a proposed status for each comment (`FIX`, `SKIP`, `DEFER`, `NOT VALID`, `ASK`) and changes nothing until the user has answered. After the fixes it posts a comment on the pull request with what was fixed, rejected or deferred, and why.
+- Use `$pr-fix` to handle the comments on a pull request, from the automatic review and from people. It shows a table with a proposed status for each comment (`FIX`, `SKIP`, `DEFER`, `NOT VALID`, `ASK`) and changes nothing until the user has answered. After the fixes it posts a comment on the pull request with what was fixed, rejected or deferred, and why. When an agent has addressed comments without asking first, for example through Auto-fix, it runs `$pr-fix` right after on its own: it fixes only the clear `FIX` rows, leaves every other row open for the user, and records the round the same way.
 - The review never approves or merges. A person reviews every pull request.
 
 ## Where the documentation lives
@@ -119,7 +119,7 @@ Work items are in Plane, project CDB. They move through the columns from left to
 | Grooming | Someone is writing the specification right now: PRD, HLD, DTD, sub-items. | The person or agent writing it |
 | Ready for dev | Fully specified. Work may start. | The agent that created the sub-items, right after creating them, without asking; or a person |
 | In Progress | Someone is implementing it. | The person or agent who starts |
-| In Review | A pull request is open. | The person or agent who opened it |
+| In Review | A pull request is ready for review. | The person or agent who made it ready for review |
 | Done | The pull request is merged. | The person or agent who merged it |
 | Won't Do | Dropped, with the reason in a comment. Also for dropped ideas. | A person only |
 
@@ -132,13 +132,28 @@ Work items are in Plane, project CDB. They move through the columns from left to
 ## Pull requests
 
 - Every code change goes through a pull request. Do not push to `main`.
-- An implementation is done only when `$review-and-ship` has run. Run it yourself every time you finish an implementation, a bug fix, a chore or a round of review fixes, without being asked. Never push or open a pull request any other way.
+- An implementation is done only when `$review-and-ship` has run. Run it yourself every time you finish an implementation, a bug fix, a chore or a round of review fixes, without being asked. Never ship any other way (see Pushing and shipping).
 - Name the work item in the branch and in the pull request title. The title starts with the work item and continues with a short name a person can read, for example `CDB-49 Forgot password`. The branch follows the same idea, for example `cdb-49-forgot-password`.
 - Fill in the pull request template. Do not delete its checklist.
-- When the pull request is open, move the work item to In Review. When it is merged, move it to Done.
-- When the pull request is open, link it on the work item in two places: in the Links section, with the title `PR #N CDB-n Short name`, and as a line at the top of the description, `Pull request: <link>`. Plane on the free plan has no GitHub integration, so nothing links it for you.
+- When the pull request is ready for review, move the work item to In Review. When it is merged, move it to Done.
+- When the pull request is ready for review, link it on the work item in two places: in the Links section, with the title `PR #N CDB-n Short name`, and as a line at the top of the description, `Pull request: <link>`. Plane on the free plan has no GitHub integration, so nothing links it for you.
 - An agent merges a pull request only when a person tells it to merge that pull request. Never enable auto-merge.
 - Do not change code outside the scope of the work item. Report what you noticed instead.
+
+## Pushing and shipping
+
+Pushing a branch and shipping it are different steps. Only shipping asks a person or the automatic review to look at the work, so only shipping needs the checks and the quick review first.
+
+| Step | What it is | What runs first | Work item |
+| --- | --- | --- | --- |
+| Push | `git push -u origin <branch>` with no pull request, or into a draft one. To continue on another machine, or to keep a backup. | Nothing | Unchanged |
+| Draft pull request | A push, then a pull request opened as draft. CI runs on it; the automatic review skips drafts. | Nothing | Unchanged |
+| Ship | A pull request ready for review: opened ready, a draft marked ready, or new commits on one that is ready. | `$review-and-ship`, which ships | In Review |
+
+- Push or open a draft only when a person asks for it. Never choose them yourself to skip the checks: when an implementation is done, ship it.
+- Whatever the step, never push to `main` and never force push.
+- Every push to a branch whose pull request is ready for review is shipping. When a person wants to push unfinished work to it, ask whether to turn it back into a draft first (`gh pr ready --undo`); marking it ready again runs the automatic review again. If they say no, ship it with `$review-and-ship`.
+- "Push", "push the branch" or "so I can continue elsewhere" mean push. "Open a draft" means a draft pull request. "Ship it", "open a PR", "ready for review" and "we are done" mean ship. When the words do not settle it, ask.
 
 ## Secrets
 

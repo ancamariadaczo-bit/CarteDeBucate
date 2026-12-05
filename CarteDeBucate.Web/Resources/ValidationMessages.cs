@@ -21,6 +21,18 @@ public static class ValidationMessages
     public static string CultureInvalid => Get(nameof(CultureInvalid));
     public static string CurrentPasswordInvalid => Get(nameof(CurrentPasswordInvalid));
     public static string EmailAlreadyInUse => Get(nameof(EmailAlreadyInUse));
+    public static string ChangePasswordCurrentPasswordRequired =>
+        Get(nameof(ChangePasswordCurrentPasswordRequired));
+    public static string ChangePasswordNewPasswordRequired =>
+        Get(nameof(ChangePasswordNewPasswordRequired));
+    public static string ChangePasswordNewPasswordLength =>
+        Get(nameof(ChangePasswordNewPasswordLength));
+    public static string ChangePasswordConfirmationRequired =>
+        Get(nameof(ChangePasswordConfirmationRequired));
+    public static string ChangePasswordConfirmationMismatch =>
+        Get(nameof(ChangePasswordConfirmationMismatch));
+    public static string ChangePasswordNewPasswordMustDiffer =>
+        Get(nameof(ChangePasswordNewPasswordMustDiffer));
 
     private static string Get(string name) => ResourceManager.GetString(name) ?? name;
 }

@@ -140,6 +140,159 @@ public class DatabaseUserRepositoryTests
     }
 
     [Fact]
+    public void UpdatePassword_WithMatchingCredentials_ShouldReplaceTheHashAndSalt()
+    {
+        WithRepository(repository =>
+        {
+            User user = CreateUser("anca@example.com");
+            repository.Add(user);
+            UserPasswordUpdate update = new(
+                user.Id,
+                user.PasswordHash,
+                user.PasswordSalt,
+                "replacement-hash",
+                "replacement-salt");
+
+            bool wasUpdated = repository.UpdatePassword(update);
+            User? persistedUser = repository.GetById(user.Id);
+
+            Assert.True(wasUpdated);
+            Assert.Equal("replacement-hash", persistedUser?.PasswordHash);
+            Assert.Equal("replacement-salt", persistedUser?.PasswordSalt);
+        });
+    }
+
+    [Fact]
+    public void UpdatePassword_WhenUserDoesNotExist_ShouldReturnFalse()
+    {
+        WithRepository(repository =>
+        {
+            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+                999,
+                "expected-hash",
+                "expected-salt",
+                "replacement-hash",
+                "replacement-salt"));
+
+            Assert.False(wasUpdated);
+        });
+    }
+
+    [Fact]
+    public void UpdatePassword_WhenExpectedCredentialsAreStale_ShouldNotReplaceCredentials()
+    {
+        WithRepository(repository =>
+        {
+            User user = CreateUser("anca@example.com");
+            repository.Add(user);
+
+            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+                user.Id,
+                "stale-hash",
+                user.PasswordSalt,
+                "replacement-hash",
+                "replacement-salt"));
+            User? persistedUser = repository.GetById(user.Id);
+
+            Assert.False(wasUpdated);
+            Assert.Equal("hash", persistedUser?.PasswordHash);
+            Assert.Equal("salt", persistedUser?.PasswordSalt);
+        });
+    }
+
+    [Fact]
+    public void UpdatePassword_ShouldNotModifyAnotherUser()
+    {
+        WithRepository(repository =>
+        {
+            User target = CreateUser("anca@example.com");
+            User otherUser = CreateUser("maria@example.com");
+            repository.Add(target);
+            repository.Add(otherUser);
+
+            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+                target.Id,
+                target.PasswordHash,
+                target.PasswordSalt,
+                "replacement-hash",
+                "replacement-salt"));
+            User? persistedOtherUser = repository.GetById(otherUser.Id);
+
+            Assert.True(wasUpdated);
+            Assert.Equal("hash", persistedOtherUser?.PasswordHash);
+            Assert.Equal("salt", persistedOtherUser?.PasswordSalt);
+        });
+    }
+
+    [Fact]
+    public void UpdatePassword_WhenSqliteThrows_ShouldPropagateTheException()
+    {
+        string directoryPath = Path.Combine(
+            Path.GetTempPath(),
+            $"users-directory-{Guid.NewGuid()}");
+        Directory.CreateDirectory(directoryPath);
+
+        try
+        {
+            DatabaseUserRepository repository = new DatabaseUserRepository(directoryPath);
+
+            Assert.Throws<SqliteException>(() => repository.UpdatePassword(
+                new UserPasswordUpdate(1, "hash", "salt", "new-hash", "new-salt")));
+        }
+        finally
+        {
+            Directory.Delete(directoryPath);
+        }
+    }
+
+    [Fact]
+    public async Task UpdatePassword_WhenTwoRequestsUseTheSameCredentials_ShouldAllowOnlyOneWinner()
+    {
+        await WithRepositoryAsync(async (repository, databasePath) =>
+        {
+            PasswordHasher hasher = new();
+            (string oldHash, string oldSalt) = hasher.HashPassword("old-password");
+            (string firstHash, string firstSalt) = hasher.HashPassword("first-password");
+            (string secondHash, string secondSalt) = hasher.HashPassword("second-password");
+            User user = CreateUser("anca@example.com");
+            user.PasswordHash = oldHash;
+            user.PasswordSalt = oldSalt;
+            repository.Add(user);
+            DatabaseUserRepository competingRepository = new DatabaseUserRepository(databasePath);
+
+            Task<bool> firstUpdate = Task.Run(() => repository.UpdatePassword(
+                new UserPasswordUpdate(
+                    user.Id,
+                    oldHash,
+                    oldSalt,
+                    firstHash,
+                    firstSalt)));
+            Task<bool> secondUpdate = Task.Run(() => competingRepository.UpdatePassword(
+                new UserPasswordUpdate(
+                    user.Id,
+                    oldHash,
+                    oldSalt,
+                    secondHash,
+                    secondSalt)));
+
+            bool[] results = await Task.WhenAll(firstUpdate, secondUpdate);
+            User persistedUser = Assert.IsType<User>(repository.GetById(user.Id));
+            string winningPassword = results[0] ? "first-password" : "second-password";
+            string losingPassword = results[0] ? "second-password" : "first-password";
+
+            Assert.Equal(1, results.Count(result => result));
+            Assert.True(hasher.VerifyPassword(
+                winningPassword,
+                persistedUser.PasswordHash,
+                persistedUser.PasswordSalt));
+            Assert.False(hasher.VerifyPassword(
+                losingPassword,
+                persistedUser.PasswordHash,
+                persistedUser.PasswordSalt));
+        });
+    }
+
+    [Fact]
     public void UpdatePreferredCulture_ShouldPersistTheSupportedCulture()
     {
         WithRepository(repository =>
@@ -151,6 +304,50 @@ public class DatabaseUserRepositoryTests
 
             Assert.True(wasUpdated);
             Assert.Equal("en-US", repository.GetById(user.Id)?.PreferredCulture);
+        });
+    }
+
+    [Fact]
+    public void UpdatePassword_WhenItSucceeds_ShouldRevokeOnlyOpenPasswordResetLinks()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            User user = CreateUser("anca@example.com");
+            repository.Add(user);
+            InsertActiveToken(databasePath, user.Id, EmailTokenPurpose.PasswordReset, 1);
+            InsertActiveToken(databasePath, user.Id, EmailTokenPurpose.EmailChangeVerification, 2);
+
+            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+                user.Id,
+                user.PasswordHash,
+                user.PasswordSalt,
+                "replacement-hash",
+                "replacement-salt"));
+
+            Assert.True(wasUpdated);
+            Assert.True(IsTokenRevoked(databasePath, 1));
+            Assert.False(IsTokenRevoked(databasePath, 2));
+        });
+    }
+
+    [Fact]
+    public void UpdatePassword_WhenItFails_ShouldKeepOpenPasswordResetLinks()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            User user = CreateUser("anca@example.com");
+            repository.Add(user);
+            InsertActiveToken(databasePath, user.Id, EmailTokenPurpose.PasswordReset, 1);
+
+            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+                user.Id,
+                "stale-hash",
+                user.PasswordSalt,
+                "replacement-hash",
+                "replacement-salt"));
+
+            Assert.False(wasUpdated);
+            Assert.False(IsTokenRevoked(databasePath, 1));
         });
     }
 
@@ -217,6 +414,47 @@ public class DatabaseUserRepositoryTests
                 File.Delete(databasePath);
             }
         }
+    }
+
+    private static void InsertActiveToken(
+        string databasePath,
+        int userId,
+        EmailTokenPurpose purpose,
+        byte marker)
+    {
+        byte[] tokenHash = new byte[32];
+        tokenHash[0] = marker;
+        DateTime now = DateTime.UtcNow;
+
+        using SqliteConnection connection = new SqliteConnection($"Data Source={databasePath}");
+        connection.Open();
+
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO UserEmailTokens (
+                UserId, Purpose, TokenHash, TargetEmail, Culture, CreatedAtUtc, ExpiresAtUtc)
+            VALUES (@UserId, @Purpose, @TokenHash, 'anca@example.com', 'ro-RO', @CreatedAtUtc, @ExpiresAtUtc);
+            """;
+        command.Parameters.AddWithValue("@UserId", userId);
+        command.Parameters.AddWithValue("@Purpose", (int)purpose);
+        command.Parameters.AddWithValue("@TokenHash", tokenHash);
+        command.Parameters.AddWithValue("@CreatedAtUtc", now.ToString("O"));
+        command.Parameters.AddWithValue("@ExpiresAtUtc", now.AddHours(1).ToString("O"));
+        command.ExecuteNonQuery();
+    }
+
+    private static bool IsTokenRevoked(string databasePath, byte marker)
+    {
+        byte[] tokenHash = new byte[32];
+        tokenHash[0] = marker;
+
+        using SqliteConnection connection = new SqliteConnection($"Data Source={databasePath}");
+        connection.Open();
+
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "SELECT RevokedAtUtc FROM UserEmailTokens WHERE TokenHash = @TokenHash;";
+        command.Parameters.AddWithValue("@TokenHash", tokenHash);
+        return command.ExecuteScalar() is string;
     }
 
     private static void SetSecurityVersion(string databasePath, int userId, long securityVersion)

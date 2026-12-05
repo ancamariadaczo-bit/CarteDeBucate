@@ -194,6 +194,10 @@ main .border.rounded {
   color: #6b2424;
 }
 
+.validation-summary-valid {
+  display: none;
+}
+
 .text-pre-line {
   white-space: pre-line;
 }

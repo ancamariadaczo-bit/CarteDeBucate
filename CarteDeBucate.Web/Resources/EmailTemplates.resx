@@ -32,6 +32,23 @@ Verify your email address within 24 hours to activate your account:
 Your existing email address will remain active until you confirm the change:
 {0}</value>
   </data>
+  <data name="PasswordReset_Subject" xml:space="preserve">
+    <value>Reset your CarteDeBucate password</value>
+  </data>
+  <data name="PasswordReset_HtmlBody" xml:space="preserve">
+    <value><![CDATA[<p>Someone asked to reset the password of your CarteDeBucate account.</p>
+<p>Choose a new password within 1 hour. The link works only once.</p>
+<p><a href="{0}">Reset password</a></p>
+<p>If you did not ask for this, ignore this email. Your password stays the same.</p>]]></value>
+  </data>
+  <data name="PasswordReset_PlainTextBody" xml:space="preserve">
+    <value>Someone asked to reset the password of your CarteDeBucate account.
+
+Choose a new password within 1 hour. The link works only once:
+{0}
+
+If you did not ask for this, ignore this email. Your password stays the same.</value>
+  </data>
   <data name="PreviousAddressChangeNotification_Subject" xml:space="preserve">
     <value>Your CarteDeBucate email address changed</value>
   </data>
@@ -41,6 +58,18 @@ Your existing email address will remain active until you confirm the change:
   </data>
   <data name="PreviousAddressChangeNotification_PlainTextBody" xml:space="preserve">
     <value>The email address for your CarteDeBucate account was changed to {0}.
+
+If you did not make this change, contact support immediately.</value>
+  </data>
+  <data name="PasswordChangedNotification_Subject" xml:space="preserve">
+    <value>Your CarteDeBucate password changed</value>
+  </data>
+  <data name="PasswordChangedNotification_HtmlBody" xml:space="preserve">
+    <value><![CDATA[<p>Your CarteDeBucate password was changed.</p>
+<p>If you did not make this change, contact support immediately.</p>]]></value>
+  </data>
+  <data name="PasswordChangedNotification_PlainTextBody" xml:space="preserve">
+    <value>Your CarteDeBucate password was changed.
 
 If you did not make this change, contact support immediately.</value>
   </data>

@@ -18,6 +18,7 @@
   <data name="Auth_HidePassword" xml:space="preserve"><value>Ascunde parola</value></data>
   <data name="Auth_Submitting" xml:space="preserve"><value>Se trimite…</value></data>
   <data name="Auth_InvalidCredentials" xml:space="preserve"><value>Numele de utilizator sau parola sunt incorecte.</value></data>
+  <data name="Auth_SessionInvalidationFailed" xml:space="preserve"><value>Nu am putut deconecta toate sesiunile. Încearcă din nou.</value></data>
   <data name="Login_Description" xml:space="preserve"><value>Autentifică-te pentru a continua către colecția ta de rețete.</value></data>
   <data name="Login_Prompt" xml:space="preserve"><value>Nu ai încă un cont?</value></data>
   <data name="Register_Description" xml:space="preserve"><value>Creează-ți contul și începe să-ți organizezi rețetele într-un singur loc.</value></data>
@@ -71,6 +72,23 @@
   <data name="Settings_Language_Description" xml:space="preserve"><value>Alege limba folosită în aplicație și în mesajele de e-mail ale contului.</value></data>
   <data name="Settings_Language_Label" xml:space="preserve"><value>Limba preferată</value></data>
   <data name="Settings_Save" xml:space="preserve"><value>Salvează preferința</value></data>
+  <data name="Settings_Security" xml:space="preserve"><value>Securitate</value></data>
+  <data name="Settings_GlobalSignOut_Title" xml:space="preserve"><value>Deconectează-te de pe toate dispozitivele</value></data>
+  <data name="Settings_GlobalSignOut_Description" xml:space="preserve"><value>Te deconectează din toate browserele, dispozitivele și extensiile de browser, inclusiv din sesiunea curentă.</value></data>
+  <data name="Settings_GlobalSignOut_Submit" xml:space="preserve"><value>Deconectează-te de pe toate dispozitivele</value></data>
+  <data name="Settings_GlobalSignOut_Confirmation" xml:space="preserve"><value>Ești sigur că vrei să te deconectezi de pe toate dispozitivele? Va trebui să te autentifici din nou pe fiecare dispozitiv, inclusiv pe acesta.</value></data>
+  <data name="Settings_GlobalSignOut_Submitting" xml:space="preserve"><value>Se deconectează…</value></data>
+  <data name="Settings_PasswordChange_Title" xml:space="preserve"><value>Schimbă parola</value></data>
+  <data name="Settings_PasswordChange_Description" xml:space="preserve"><value>Introdu parola curentă și alege o parolă nouă pentru contul tău.</value></data>
+  <data name="Settings_PasswordChange_CurrentPassword" xml:space="preserve"><value>Parola curentă</value></data>
+  <data name="Settings_PasswordChange_NewPassword" xml:space="preserve"><value>Parola nouă</value></data>
+  <data name="Settings_PasswordChange_ConfirmNewPassword" xml:space="preserve"><value>Confirmă parola nouă</value></data>
+  <data name="Settings_PasswordChange_Requirement" xml:space="preserve"><value>Parola nouă trebuie să aibă cel puțin 12 caractere.</value></data>
+  <data name="Settings_PasswordChange_Submit" xml:space="preserve"><value>Schimbă parola</value></data>
+  <data name="Settings_PasswordChange_Submitting" xml:space="preserve"><value>Se schimbă parola…</value></data>
+  <data name="Settings_PasswordChange_Success" xml:space="preserve"><value>Parola a fost schimbată.</value></data>
+  <data name="Settings_PasswordChange_NotificationWarning" xml:space="preserve"><value>Parola a fost schimbată, dar nu am putut trimite e-mailul de notificare.</value></data>
+  <data name="Settings_PasswordChange_Failed" xml:space="preserve"><value>Nu am putut schimba parola. Încearcă din nou.</value></data>
   <data name="Settings_EmailChange_Title" xml:space="preserve"><value>Schimbă adresa de e-mail</value></data>
   <data name="Settings_EmailChange_Description" xml:space="preserve"><value>Adresa actuală este {0}. Confirmă noua adresă prin e-mail.</value></data>
   <data name="Settings_EmailChange_NewEmail" xml:space="preserve"><value>Adresă nouă de e-mail</value></data>
@@ -92,4 +110,22 @@
   <data name="EmailChangeCompleted_Login" xml:space="preserve"><value>Autentificare</value></data>
   <data name="Culture_English" xml:space="preserve"><value>Engleză</value></data>
   <data name="Culture_Romanian" xml:space="preserve"><value>Română</value></data>
+  <data name="Login_ForgotPassword" xml:space="preserve"><value>Ai uitat parola?</value></data>
+  <data name="ForgotPassword_Title" xml:space="preserve"><value>Resetează parola</value></data>
+  <data name="ForgotPassword_Description" xml:space="preserve"><value>Introdu adresa de e-mail a contului. Îți trimitem un link cu care alegi o parolă nouă.</value></data>
+  <data name="ForgotPassword_Action" xml:space="preserve"><value>Trimite linkul</value></data>
+  <data name="ForgotPasswordSent_Title" xml:space="preserve"><value>Verifică-ți e-mailul</value></data>
+  <data name="ForgotPasswordSent_Description" xml:space="preserve"><value>Dacă există un cont pentru această adresă, am trimis un link pentru resetarea parolei.</value></data>
+  <data name="ForgotPasswordSent_Hint" xml:space="preserve"><value>Linkul este valabil o oră și poate fi folosit o singură dată. Verifică și dosarul de spam.</value></data>
+  <data name="ResetPassword_Title" xml:space="preserve"><value>Alege o parolă nouă</value></data>
+  <data name="ResetPassword_Description" xml:space="preserve"><value>Parola nouă o înlocuiește pe cea veche. Vei fi deconectat de pe toate dispozitivele.</value></data>
+  <data name="ResetPassword_NewPassword" xml:space="preserve"><value>Parola nouă</value></data>
+  <data name="ResetPassword_Action" xml:space="preserve"><value>Salvează parola</value></data>
+  <data name="PasswordResetDone_Title" xml:space="preserve"><value>Parola a fost schimbată</value></data>
+  <data name="PasswordResetDone_Description" xml:space="preserve"><value>Acum te poți autentifica cu parola nouă.</value></data>
+  <data name="PasswordResetExpired_Title" xml:space="preserve"><value>Link de resetare expirat</value></data>
+  <data name="PasswordResetExpired_Description" xml:space="preserve"><value>Acest link de resetare a expirat. Poți cere unul nou.</value></data>
+  <data name="PasswordResetInvalid_Title" xml:space="preserve"><value>Link de resetare invalid</value></data>
+  <data name="PasswordResetInvalid_Description" xml:space="preserve"><value>Acest link nu este valid. Poate a fost deja folosit sau între timp ai cerut un link nou.</value></data>
+  <data name="PasswordReset_RequestNewLink" xml:space="preserve"><value>Cere un link nou</value></data>
 </root>

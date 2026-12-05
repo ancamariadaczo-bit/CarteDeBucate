@@ -25,6 +25,7 @@ The project currently supports:
 * searching the recipe library and browsing longer result lists page by page
 * exporting recipes to a JSON backup and importing them again later
 * registering and verifying email-based accounts, including safe email-address changes
+* resetting a forgotten password through a link sent by email
 * keeping each user's recipes separate when authentication is enabled
 * storing application data in SQLite
 * extracting, reviewing and printing recipes with the Recipe Clipper Chrome extension
@@ -86,6 +87,19 @@ written by the setup script to the git-ignored file `.dev-ports`
 email links and the development import origins at those ports, so several
 worktrees can run at the same time. Work on the Chrome extension in the main
 checkout.
+
+Locally the app sends no real email. Account emails, such as email
+verification, email change and password reset, stay in memory, and in
+Development each one is also written to the console: recipient, subject and plain-text body, with the
+link to open. To send real emails, set `Resend:Enabled` to `true`, `Resend:ApiToken`
+in user secrets and `Resend:FromAddress` to a sender on a domain verified in
+Resend.
+
+To try the password reset locally, open Log in, choose "Forgot your
+password?" and enter the address of an account in your local database. The
+reset email, with its link, appears in the console. Open the link to choose a new password. The link works
+for one hour and only once, and saving the new password signs the account out
+everywhere.
 
 Some steps need a person, and the setup script stops and says so:
 
@@ -228,6 +242,11 @@ the skill by name.
 4. The agent posts a comment `PR fix round N` on the pull request with a table
    of what was fixed, rejected or deferred, and why, and leaves a short reply
    on each line thread. It does not resolve threads, approve or merge.
+
+When an agent has already fixed comments without asking, for example through
+Claude Code's Auto-fix, it runs `pr-fix` right after on its own. It fixes only
+the rows that are clearly `FIX`, posts the `PR fix round N` comment with every
+other row marked `Open`, and asks the person about those.
 
 | Status | Meaning |
 | --- | --- |
