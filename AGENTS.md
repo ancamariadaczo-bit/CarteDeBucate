@@ -136,6 +136,7 @@ Work items are in Plane, project CDB. They move through the columns from left to
 - An implementation is done only when `$review-and-ship` has run. Run it yourself every time you finish an implementation, a bug fix, a chore or a round of review fixes, without being asked. Never ship any other way (see Pushing and shipping).
 - Name the work item in the branch and in the pull request title. The title starts with the work item and continues with a short name a person can read, for example `CDB-49 Forgot password`. The branch follows the same idea, for example `cdb-49-forgot-password`.
 - Fill in the pull request template. Do not delete its checklist.
+- A pull request that changes what the user sees includes screenshots of the result. Attach them with `gh` where `gh pr` works. Where it does not, as in cloud sessions, push them to the branch `pr-screenshots`, which is never merged, and show them as images in the description. `$review-and-ship` says how.
 - When the pull request is ready for review, move the work item to In Review. When it is merged, move it to Done.
 - When the pull request is ready for review, link it on the work item in two places: in the Links section, with the title `PR #N CDB-n Short name`, and as a line at the top of the description, `Pull request: <link>`. Plane on the free plan has no GitHub integration, so nothing links it for you.
 - An agent merges a pull request only when a person tells it to merge that pull request. Never enable auto-merge.
