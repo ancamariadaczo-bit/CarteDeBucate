@@ -67,7 +67,7 @@ A rule break takes its level from what it costs. Most are `P2` or `P3`. It is `P
 
 An `unneeded` or `complexity` finding is usually `P3`, and `P2` when other code will build on the extra part, such as an export, an option or a public type.
 
-Do not report formatting, naming taste or refactoring preferences that no rule asks for. Do not report a rule break that the change did not introduce. If the evidence is incomplete, look further or leave the finding out. Prefer a few strong findings over many weak ones. This does not apply to `unneeded`, `complexity` and `duplicate` findings: report each one, also when a design asks for the thing.
+Do not report formatting, naming taste or refactoring preferences that no rule asks for. Do not report a rule break that the change did not introduce. If the evidence is incomplete, look further or leave the finding out. Prefer a few strong findings over many weak ones. Still report each `unneeded`, `complexity` and `duplicate` finding, even a small one, and also when a design asks for the thing.
 
 ## Output
 
