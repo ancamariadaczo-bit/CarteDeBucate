@@ -6,11 +6,11 @@ This file is the same in every repository of the project. The original is in `Ca
 
 ## How we write code
 
-1. **Build only what the ticket asks.** No options, settings or hooks for a future that may not come. Unused flexibility is code someone must still read and maintain.
-2. **Choose the simplest thing that works.** If two designs do the job, take the one a newcomer understands faster. Clever code costs more in review than it saves in typing.
+1. **Build only what the ticket asks (YAGNI).** No options, settings or hooks for a future that may not come. Unused flexibility is code someone must still read and maintain.
+2. **Choose the simplest thing that works (KISS).** If two designs do the job, take the one a newcomer understands faster. Clever code costs more in review than it saves in typing.
 3. **Repeat twice, extract on the third.** A shared helper made too early guesses wrong about what is really common. Three real uses show the true shape.
 4. **Hide a lot behind a small door.** Each feature exposes a few functions and keeps the rest private. Others can then change the inside without breaking anything.
-5. **Follow the structure that is there.** Put new code where similar code already lives, and name it the same way. A consistent codebase is one you can navigate by guessing.
+5. **Reuse what is there, and follow its structure.** Before writing anything, search for what already exists, whatever it is: a component, hook, helper, type, package, script, skill, token or check. Reuse it instead of writing something similar. If it almost fits, extend it rather than copy it. Put new code where similar code already lives, and name it the same way. A consistent codebase is one you can navigate by guessing.
 6. **Names say what, comments say why.** If a name needs a comment to be understood, fix the name. A comment must tell the reader something the code cannot show.
    - Allowed: a reason. A trap or a known limit. A security or platform constraint. A link to the source of a choice that is not obvious. A header on a workflow or script, saying what it is for and what it needs. A label inside a long data list. A note on temporary code that names the work item which removes it.
    - Not allowed: a comment that restates the code or the configuration. Plans, and every other mention of a work item. The history of a change, which belongs in the commit message. A doc comment that repeats the signature, unless the build requires one, as in a published library; elsewhere a public member needs one only when it adds a fact. Text left over from a template. Commented-out code (rule 8).
