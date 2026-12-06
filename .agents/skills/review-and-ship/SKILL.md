@@ -53,7 +53,9 @@ When the branch has no pull request, open one, ready for review (not draft). Whe
 - Paste what the work item asks for into the block `Scope from the work item`. The automatic review cannot read Plane.
 - Fill in the line `Local review ran:` with who ran it and the result, for example `Local review ran: yes, agent, 2 findings fixed`.
 - Say how it was tested: the checks, and what you checked by hand.
-- A change the user can see includes screenshots of the result.
+- A change the user can see includes screenshots of the result. How you attach them depends on whether `gh pr` works where you run:
+  - When it works, attach them with its `--attach` option, for example `gh pr comment <number> --attach phone-ro.png`.
+  - When it does not, as in cloud sessions whose proxy blocks `gh pr`, push the PNG files to the branch `pr-screenshots` of the same repository, in a folder named for the work item, for example `cdb-163/`. That branch shares no history with `main` and is never merged. Push from a separate worktree (`git worktree add`), so the branch of the change stays untouched; if `pr-screenshots` does not exist yet, create it in that worktree with `git switch --orphan pr-screenshots`. Then show each file in the pull request description as a Markdown image, for example `![Phone, Romanian](https://github.com/<owner>/<repo>/blob/pr-screenshots/cdb-163/phone-ro.png?raw=true)`. The `?raw=true` at the end makes GitHub serve the image itself, so it shows in the description.
 
 ### 7. Update the work item in Plane
 
