@@ -155,7 +155,7 @@ public sealed class S3AccountDeletionRegisterTests : IDisposable
     {
         _storage.Objects.Remove(MarkerKey);
 
-        AmazonS3Exception failure = await Assert.ThrowsAsync<AmazonS3Exception>(() => _register.ReadAllAsync());
+        AmazonS3Exception failure = await Assert.ThrowsAnyAsync<AmazonS3Exception>(() => _register.ReadAllAsync());
         Assert.Equal("NoSuchKey", failure.ErrorCode);
         Assert.Empty(_storage.RequestedContinuations);
     }

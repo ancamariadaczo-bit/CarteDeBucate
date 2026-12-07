@@ -154,7 +154,6 @@ if (deletionRegister.Exists())
             : throw new InvalidOperationException($"AccountDeletionRegister:{key} is not configured.");
 }
 
-
 if (resendOptions.Enabled)
 {
     builder.Services.AddResendEmailDelivery(resendOptions);
