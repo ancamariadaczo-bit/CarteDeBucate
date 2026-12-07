@@ -929,8 +929,6 @@ public class DatabaseAccountRepository : IAccountRepository
         command.Parameters.AddWithValue("$purpose", (int)purpose);
         command.Parameters.AddWithValue("$cutoffUtc", cutoffUtc.ToUniversalTime().ToString("O"));
 
-        command.Parameters.AddWithValue("$accountUuid", Guid.NewGuid().ToString("D"));
-
         return Convert.ToInt32(command.ExecuteScalar());
     }
 
