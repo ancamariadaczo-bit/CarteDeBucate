@@ -75,12 +75,7 @@ public sealed class S3AccountDeletionRegisterTests : IDisposable
         Assert.Equal(prepared.OperationId, cancelled.Record.OperationId);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => _register.PutAsync(prepared, cancelled.Version));
-        AccountDeletionRecord next = PrepareRecord() with
-        {
-            AccountUuid = prepared.AccountUuid,
-            PreparedAtUtc = cancelled.Record.UpdatedAtUtc,
-            UpdatedAtUtc = cancelled.Record.UpdatedAtUtc
-        };
+        AccountDeletionRecord next = PrepareRecord() with { AccountUuid = prepared.AccountUuid };
         Assert.Equal(DeletionWriteResult.Applied, await _register.PutAsync(next, cancelled.Version));
         Assert.Equal(next.OperationId, (await ReadRequiredAsync(prepared.AccountUuid)).Record.OperationId);
     }

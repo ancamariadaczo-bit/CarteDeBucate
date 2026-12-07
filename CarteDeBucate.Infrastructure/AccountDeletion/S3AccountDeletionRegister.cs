@@ -245,15 +245,14 @@ public sealed class S3AccountDeletionRegister(
     {
         bool valid = (current.State, next.State) switch
         {
-            (AccountDeletionState.Cancelled, AccountDeletionState.Prepared) => current.OperationId != next.OperationId &&
-                next.PreparedAtUtc >= current.UpdatedAtUtc,
+            (AccountDeletionState.Cancelled, AccountDeletionState.Prepared) => current.OperationId != next.OperationId,
             (AccountDeletionState.Prepared, AccountDeletionState.Cancelled or AccountDeletionState.Committed) or
             (AccountDeletionState.Committed, AccountDeletionState.Completed) => current.OperationId == next.OperationId &&
                 current.PreparedAtUtc == next.PreparedAtUtc && current.PhotoKeys.ToHashSet(StringComparer.Ordinal).SetEquals(next.PhotoKeys),
             _ => false
         };
 
-        if (!valid || next.UpdatedAtUtc < current.UpdatedAtUtc)
+        if (!valid)
         {
             throw new InvalidOperationException("The deletion register transition is invalid.");
         }
