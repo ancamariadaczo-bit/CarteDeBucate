@@ -1,3 +1,4 @@
+using CarteDeBucate.Web.Services.Authentication;
 using System.Security.Claims;
 using System.Globalization;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -49,7 +50,8 @@ public class AuthenticationApiController : ControllerBase
     {
         string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-        if (!int.TryParse(userId, out int parsedUserId))
+        if (!int.TryParse(userId, out int parsedUserId)
+            || !AccountUuidClaim.TryRead(User, out Guid accountUuid))
         {
             return Unauthorized();
         }
@@ -68,12 +70,15 @@ public class AuthenticationApiController : ControllerBase
 
         User? user = _userRepository.GetById(parsedUserId);
 
-        if (user is null || user.EmailVerifiedAtUtc is null)
+        if (user is null
+            || user.EmailVerifiedAtUtc is null
+            || user.AccountUuid != accountUuid
+            || user.SecurityVersion != parsedSecurityVersion)
         {
             return Unauthorized();
         }
 
-        string code = _extensionAuthenticationCodeService.CreateCode(user.Id, parsedSecurityVersion);
+        string code = _extensionAuthenticationCodeService.CreateCode(user.Id, parsedSecurityVersion, accountUuid);
 
         string redirectUrl =
             _configuration["ChromeExtension:AuthenticationRedirectUrl"]
@@ -113,6 +118,8 @@ public class AuthenticationApiController : ControllerBase
 
         if (user is null
             || user.EmailVerifiedAtUtc is null
+            || codeData.AccountUuid == Guid.Empty
+            || user.AccountUuid != codeData.AccountUuid
             || user.SecurityVersion != codeData.SecurityVersion)
         {
             return BadRequest(new
@@ -124,7 +131,8 @@ public class AuthenticationApiController : ControllerBase
         string accessToken = _jwtTokenService.CreateToken(
             user.Id.ToString(CultureInfo.InvariantCulture),
             user.Email,
-            user.SecurityVersion);
+            user.SecurityVersion,
+            user.AccountUuid);
 
         return Ok(new
         {

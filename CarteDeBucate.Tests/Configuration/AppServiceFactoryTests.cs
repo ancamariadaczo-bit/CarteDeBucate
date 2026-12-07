@@ -669,7 +669,7 @@ public class AppServiceFactoryTests
     {
         public Task<Recipe?> GetAsync(
             int recipeId,
-            int userId,
+            Guid accountUuid,
             CancellationToken cancellationToken = default)
         {
             return Task.FromResult<Recipe?>(null);
@@ -677,7 +677,7 @@ public class AppServiceFactoryTests
 
         public Task SetAsync(
             Recipe recipe,
-            int userId,
+            Guid accountUuid,
             CancellationToken cancellationToken = default)
         {
             return Task.CompletedTask;
@@ -685,7 +685,7 @@ public class AppServiceFactoryTests
 
         public Task RemoveAsync(
             int recipeId,
-            int userId,
+            Guid accountUuid,
             CancellationToken cancellationToken = default)
         {
             return Task.CompletedTask;

@@ -13,7 +13,7 @@ public class JwtTokenService : IJwtTokenService
         _configuration = configuration;
     }
 
-    public string CreateToken(string userId, string email, long securityVersion)
+    public string CreateToken(string userId, string email, long securityVersion, Guid accountUuid)
     {
         string key = _configuration["Jwt:Key"]
             ?? throw new InvalidOperationException("Jwt:Key is not configured.");
@@ -32,6 +32,7 @@ public class JwtTokenService : IJwtTokenService
             new(ClaimTypes.NameIdentifier, userId),
             new(ClaimTypes.Name, email),
             new(ClaimTypes.Email, email),
+            new(AuthenticationClaimTypes.AccountUuid, accountUuid.ToString("D")),
             new(
                 AuthenticationClaimTypes.SecurityVersion,
                 securityVersion.ToString(CultureInfo.InvariantCulture))

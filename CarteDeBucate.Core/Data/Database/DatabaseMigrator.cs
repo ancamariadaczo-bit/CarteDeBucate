@@ -33,6 +33,34 @@ public class DatabaseMigrator
         }
     }
 
+    public Guid BootstrapLineage()
+    {
+        using SqliteConnection connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using SqliteTransaction transaction = connection.BeginTransaction();
+        using SqliteCommand command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO DatabaseMetadata (Id, LineageUuid)
+            VALUES (1, $lineageUuid)
+            ON CONFLICT (Id) DO NOTHING;
+            """;
+        command.Parameters.AddWithValue("$lineageUuid", Guid.NewGuid().ToString("D"));
+        command.ExecuteNonQuery();
+
+        command.CommandText = "SELECT LineageUuid FROM DatabaseMetadata WHERE Id = 1;";
+        string storedUuid = (string)command.ExecuteScalar()!;
+        Guid lineageUuid = Guid.ParseExact(storedUuid, "D");
+        if (lineageUuid == Guid.Empty || storedUuid != lineageUuid.ToString("D"))
+        {
+            throw new InvalidOperationException("The database lineage UUID is invalid.");
+        }
+
+        transaction.Commit();
+        return lineageUuid;
+    }
+
     private static List<DatabaseMigration> GetMigrations()
     {
         return new List<DatabaseMigration>
@@ -44,7 +72,8 @@ public class DatabaseMigrator
             new DatabaseMigration(6, "Make recipe source URL optional", DatabaseScripts.MakeRecipeSourceUrlOptional),
             new DatabaseMigration(7, "Create user email tokens table", DatabaseScripts.CreateUserEmailTokensSchema),
             new DatabaseMigration(8, "Add user security version column", DatabaseScripts.AddUserSecurityVersionColumn),
-            new DatabaseMigration(9, "Allow password reset token purpose", DatabaseScripts.AllowPasswordResetTokenPurpose)
+            new DatabaseMigration(9, "Allow password reset token purpose", DatabaseScripts.AllowPasswordResetTokenPurpose),
+            new DatabaseMigration(10, "Add account identity and database lineage", DatabaseScripts.AddAccountIdentityAndLineage)
         };
     }
 

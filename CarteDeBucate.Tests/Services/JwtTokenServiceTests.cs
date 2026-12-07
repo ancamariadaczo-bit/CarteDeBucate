@@ -12,11 +12,13 @@ public class JwtTokenServiceTests
     private const string TestKey =
         "test-only-signing-key-that-is-long-enough-for-hs256-1234567890";
 
+    private static readonly Guid AccountUuid = Guid.NewGuid();
+
     [Fact]
     public void CreateToken_ShouldUseTheConfiguredIssuerAudienceAndValidSignature()
     {
         JwtTokenService service = CreateService();
-        string token = service.CreateToken("user-42", "chef@example.com", 7);
+        string token = service.CreateToken("user-42", "chef@example.com", 7, AccountUuid);
         JwtSecurityTokenHandler tokenHandler = new();
 
         ClaimsPrincipal principal = tokenHandler.ValidateToken(
@@ -36,7 +38,7 @@ public class JwtTokenServiceTests
     public void CreateToken_ShouldContainUserIdAndEmailClaims()
     {
         JwtTokenService service = CreateService();
-        string token = service.CreateToken("user-42", "anca@example.com", 7);
+        string token = service.CreateToken("user-42", "anca@example.com", 7, AccountUuid);
         JwtSecurityToken jwtToken = new JwtSecurityTokenHandler()
             .ReadJwtToken(token);
 
@@ -68,7 +70,7 @@ public class JwtTokenServiceTests
         JwtTokenService service = CreateService();
         DateTime beforeCreation = DateTime.UtcNow;
 
-        string token = service.CreateToken("user-42", "chef@example.com", 7);
+        string token = service.CreateToken("user-42", "chef@example.com", 7, AccountUuid);
 
         DateTime afterCreation = DateTime.UtcNow;
         JwtSecurityToken jwtToken = new JwtSecurityTokenHandler()

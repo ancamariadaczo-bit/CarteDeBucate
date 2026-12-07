@@ -7,14 +7,17 @@ public class RedisRecipeCacheService : IRecipeCacheService
 
     private readonly IDistributedCache _cache;
 
-    public RedisRecipeCacheService(IDistributedCache cache)
+    private readonly string _keyPrefix;
+
+    public RedisRecipeCacheService(IDistributedCache cache, string environment, Guid bootNamespace)
     {
         _cache = cache;
+        _keyPrefix = $"recipe:{environment}:{bootNamespace:D}";
     }
 
-    public async Task<Recipe?> GetAsync(int recipeId, int userId, CancellationToken cancellationToken = default)
+    public async Task<Recipe?> GetAsync(int recipeId, Guid accountUuid, CancellationToken cancellationToken = default)
     {
-        string key = GetCacheKey(recipeId, userId);
+        string key = GetCacheKey(recipeId, accountUuid);
 
         string? json = await _cache.GetStringAsync(key, cancellationToken);
 
@@ -26,9 +29,9 @@ public class RedisRecipeCacheService : IRecipeCacheService
         return JsonSerializer.Deserialize<Recipe>(json);
     }
 
-    public async Task SetAsync(Recipe recipe, int userId, CancellationToken cancellationToken = default)
+    public async Task SetAsync(Recipe recipe, Guid accountUuid, CancellationToken cancellationToken = default)
     {
-        string key = GetCacheKey(recipe.Id, userId);
+        string key = GetCacheKey(recipe.Id, accountUuid);
 
         string json = JsonSerializer.Serialize(recipe);
 
@@ -40,15 +43,15 @@ public class RedisRecipeCacheService : IRecipeCacheService
         await _cache.SetStringAsync(key, json, options, cancellationToken);
     }
 
-    public async Task RemoveAsync(int recipeId, int userId, CancellationToken cancellationToken = default)
+    public async Task RemoveAsync(int recipeId, Guid accountUuid, CancellationToken cancellationToken = default)
     {
-        string key = GetCacheKey(recipeId, userId);
+        string key = GetCacheKey(recipeId, accountUuid);
 
         await _cache.RemoveAsync(key, cancellationToken);
     }
 
-    private static string GetCacheKey(int recipeId, int userId)
+    private string GetCacheKey(int recipeId, Guid accountUuid)
     {
-        return $"recipe:{recipeId}:{userId}";
+        return $"{_keyPrefix}:{accountUuid:D}:{recipeId}";
     }
 }

@@ -8,8 +8,30 @@ using CarteDeBucate.Web.Services;
 using CarteDeBucate.Web.Services.Photos;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.Extensions.Caching.Distributed;
 
-var builder = WebApplication.CreateBuilder(args);
+bool bootstrapAccountIdentity = args.Contains("--bootstrap-account-identity", StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(
+    args.Where(arg => arg != "--bootstrap-account-identity").ToArray());
+
+string? configuredDatabasePath = builder.Configuration["DatabasePath"];
+
+if (string.IsNullOrWhiteSpace(configuredDatabasePath))
+{
+    throw new InvalidOperationException("DatabasePath is not configured.");
+}
+
+string databasePath = Path.IsPathFullyQualified(configuredDatabasePath)
+    ? Path.GetFullPath(configuredDatabasePath)
+    : Path.GetFullPath(configuredDatabasePath, builder.Environment.ContentRootPath);
+
+if (bootstrapAccountIdentity)
+{
+    AppServiceFactory.EnsureDatabaseIsUpToDate(databasePath);
+    Guid lineageUuid = new DatabaseMigrator(databasePath).BootstrapLineage();
+    Console.WriteLine($"Database lineage UUID: {lineageUuid:D}");
+    return;
+}
 
 ForwardedHeadersOptions? renderForwardedHeadersOptions =
     RenderForwardedHeadersConfiguration.CreateOptions(
@@ -24,17 +46,6 @@ EmailConfigurationValidator.Validate(
     applicationOptions,
     resendOptions,
     builder.Environment.IsProduction());
-
-string? configuredDatabasePath = builder.Configuration["DatabasePath"];
-
-if (string.IsNullOrWhiteSpace(configuredDatabasePath))
-{
-    throw new InvalidOperationException("DatabasePath is not configured.");
-}
-
-string databasePath = Path.IsPathFullyQualified(configuredDatabasePath)
-    ? Path.GetFullPath(configuredDatabasePath)
-    : Path.GetFullPath(configuredDatabasePath, builder.Environment.ContentRootPath);
 
 string databaseDirectoryPath = Path.GetDirectoryName(databasePath)
     ?? throw new InvalidOperationException("DatabasePath must have a parent directory.");
@@ -185,7 +196,13 @@ if (isRedisCacheEnabled)
         options.Configuration = redisConnectionString;
         options.InstanceName = "CarteDeBucate:";
     });
-    builder.Services.AddScoped<IRecipeCacheService, RedisRecipeCacheService>();
+    string cacheEnvironment = builder.Environment.EnvironmentName;
+    Guid cacheBootNamespace = Guid.NewGuid();
+    builder.Services.AddScoped<IRecipeCacheService>(serviceProvider =>
+        new RedisRecipeCacheService(
+            serviceProvider.GetRequiredService<IDistributedCache>(),
+            cacheEnvironment,
+            cacheBootNamespace));
 }
 
 builder.Services.AddScoped<IRecipeLibraryService>(serviceProvider =>

@@ -21,6 +21,7 @@ public sealed class AuthenticatedSessionValidator : IAuthenticatedSessionValidat
                 principal,
                 ClaimTypes.NameIdentifier,
                 out int userId)
+            || !AccountUuidClaim.TryRead(principal, out Guid accountUuid)
             || !TryGetSinglePositiveLongClaim(
                 principal,
                 AuthenticationClaimTypes.SecurityVersion,
@@ -29,7 +30,7 @@ public sealed class AuthenticatedSessionValidator : IAuthenticatedSessionValidat
             return false;
         }
 
-        long? persistedSecurityVersion = _userRepository.GetSecurityVersion(userId);
+        long? persistedSecurityVersion = _userRepository.GetSecurityVersion(userId, accountUuid);
 
         return persistedSecurityVersion == claimedSecurityVersion;
     }

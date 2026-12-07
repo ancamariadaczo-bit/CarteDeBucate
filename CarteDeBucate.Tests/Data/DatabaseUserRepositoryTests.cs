@@ -91,6 +91,39 @@ public class DatabaseUserRepositoryTests
     }
 
     [Fact]
+    public void Users_WhenSqlWritesTryToReplaceOrOmitAccountUuid_ShouldRejectThem()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            User user = CreateUser("anca@example.com");
+            repository.Add(user);
+
+            using SqliteConnection connection =
+                new(SqliteConnectionStringFactory.Create(databasePath));
+            connection.Open();
+            using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = "UPDATE Users SET AccountUuid = $uuid WHERE Id = $userId;";
+            command.Parameters.AddWithValue("$userId", user.Id);
+            command.Parameters.AddWithValue("$uuid", Guid.NewGuid().ToString("D"));
+            Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
+
+            command.CommandText = """
+                INSERT INTO Users (Email, PasswordHash, PasswordSalt, CreatedAt)
+                VALUES ('maria@example.com', 'hash', 'salt', '2026-01-01');
+                """;
+            Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
+
+            command.CommandText = """
+                INSERT INTO Users (Email, PasswordHash, PasswordSalt, CreatedAt, AccountUuid)
+                VALUES ('maria@example.com', 'hash', 'salt', '2026-01-01', $uuid);
+                """;
+            command.Parameters["$uuid"].Value = user.AccountUuid.ToString("D");
+            Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
+            Assert.Equal(user.AccountUuid, repository.GetById(user.Id)?.AccountUuid);
+        });
+    }
+
+    [Fact]
     public void GetSecurityVersion_ShouldReturnStoredVersionOrNullWhenTheUserDoesNotExist()
     {
         WithRepository((repository, databasePath) =>
@@ -99,8 +132,8 @@ public class DatabaseUserRepositoryTests
             repository.Add(user);
             SetSecurityVersion(databasePath, user.Id, 5);
 
-            Assert.Equal(5L, repository.GetSecurityVersion(user.Id));
-            Assert.Null(repository.GetSecurityVersion(user.Id + 1));
+            Assert.Equal(5L, repository.GetSecurityVersion(user.Id, user.AccountUuid));
+            Assert.Null(repository.GetSecurityVersion(user.Id + 1, user.AccountUuid));
         });
     }
 
@@ -113,7 +146,7 @@ public class DatabaseUserRepositoryTests
             repository.Add(user);
 
             Assert.True(repository.IncrementSecurityVersion(user.Id));
-            Assert.Equal(2L, repository.GetSecurityVersion(user.Id));
+            Assert.Equal(2L, repository.GetSecurityVersion(user.Id, user.AccountUuid));
             Assert.False(repository.IncrementSecurityVersion(user.Id + 1));
         });
     }
@@ -135,7 +168,7 @@ public class DatabaseUserRepositoryTests
             bool[] results = await Task.WhenAll(firstIncrement, competingIncrement);
 
             Assert.All(results, result => Assert.True(result));
-            Assert.Equal(3L, repository.GetSecurityVersion(user.Id));
+            Assert.Equal(3L, repository.GetSecurityVersion(user.Id, user.AccountUuid));
         });
     }
 
@@ -377,8 +410,7 @@ public class DatabaseUserRepositoryTests
 
         try
         {
-            DatabaseInitializer initializer = new DatabaseInitializer(databasePath);
-            initializer.Initialize();
+            AppServiceFactory.EnsureDatabaseIsUpToDate(databasePath);
 
             DatabaseUserRepository repository = new DatabaseUserRepository(databasePath);
             test(repository, databasePath);
@@ -401,8 +433,7 @@ public class DatabaseUserRepositoryTests
 
         try
         {
-            DatabaseInitializer initializer = new DatabaseInitializer(databasePath);
-            initializer.Initialize();
+            AppServiceFactory.EnsureDatabaseIsUpToDate(databasePath);
 
             DatabaseUserRepository repository = new DatabaseUserRepository(databasePath);
             await test(repository, databasePath);
