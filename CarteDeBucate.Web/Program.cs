@@ -174,27 +174,6 @@ builder.Services.AddScoped<IRecipePhotoService>(serviceProvider =>
         loggerFactory);
 });
 
-builder.Services.AddScoped<IRecipePhotoReconciliationService>(
-    serviceProvider =>
-    {
-        IRecipeRepository recipeRepository =
-            serviceProvider.GetRequiredService<IRecipeRepository>();
-
-        ILoggerFactory loggerFactory =
-            serviceProvider.GetRequiredService<ILoggerFactory>();
-        TimeProvider timeProvider =
-            serviceProvider.GetRequiredService<TimeProvider>();
-
-        return AppServiceFactory
-            .CreateDatabaseRecipePhotoReconciliationService(
-                databasePath,
-                recipePhotosPath,
-                recipeRepository,
-                recipePhotoOptions,
-                timeProvider,
-                loggerFactory);
-    });
-
 string? redisConnectionString =
     builder.Configuration.GetConnectionString("Redis");
 bool isRedisCacheEnabled = !string.IsNullOrWhiteSpace(redisConnectionString);

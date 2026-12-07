@@ -4,20 +4,16 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CarteDeBucate.Web.Controllers.Api;
 
-//[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 [ApiController]
 [Route("api/recipes/{recipeId:int}/photos")]
 public class RecipePhotosApiController : ControllerBase
 {
     private readonly IRecipePhotoService _recipePhotoService;
-    private readonly IRecipePhotoReconciliationService _recipePhotoReconciliationService;
 
-    public RecipePhotosApiController(
-        IRecipePhotoService recipePhotoService,
-        IRecipePhotoReconciliationService recipePhotoReconciliationService)
+    public RecipePhotosApiController(IRecipePhotoService recipePhotoService)
     {
         _recipePhotoService = recipePhotoService;
-        _recipePhotoReconciliationService = recipePhotoReconciliationService;
     }
 
     [HttpPost]
@@ -134,14 +130,4 @@ public class RecipePhotosApiController : ControllerBase
                 response)
         };
     }
-
-    [HttpPost("~/api/photos/reconcile")]
-    public IActionResult ReconcilePhotos()
-    {
-        RecipePhotoReconciliationReport report =
-            _recipePhotoReconciliationService.Reconcile();
-
-        return Ok(report);
-    }
-
 }
