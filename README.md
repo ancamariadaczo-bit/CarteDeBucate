@@ -243,6 +243,11 @@ the skill by name.
    of what was fixed, rejected or deferred, and why, and leaves a short reply
    on each line thread. It does not resolve threads, approve or merge.
 
+When an agent has already fixed comments without asking, for example through
+Claude Code's Auto-fix, it runs `pr-fix` right after on its own. It fixes only
+the rows that are clearly `FIX`, posts the `PR fix round N` comment with every
+other row marked `Open`, and asks the person about those.
+
 | Status | Meaning |
 | --- | --- |
 | `FIX` | Right, and worth fixing in this pull request |

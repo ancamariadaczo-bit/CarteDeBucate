@@ -82,8 +82,7 @@ jobs:
               starting with `## PR review brief`, as the `brief` field of your
               structured output. The workflow puts it into the review comment.
             - Do not approve, request changes, push, or edit files.
-          # Opus at medium effort. If the briefs come out thin, raise the
-          # effort before changing the model.
+          # If the briefs come out thin, raise the effort before changing the model.
           claude_args: |
             --model opus --effort medium
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"

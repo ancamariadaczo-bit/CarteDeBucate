@@ -50,7 +50,6 @@ string recipePhotosPath = Path.IsPathFullyQualified(configuredRecipePhotosPath)
     ? Path.GetFullPath(configuredRecipePhotosPath)
     : Path.GetFullPath(configuredRecipePhotosPath, databaseDirectoryPath);
 
-// Add services to the container.
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 builder.Services.AddControllersWithViews().AddViewLocalization();
 builder.Services.AddAuthenticationEndpointRateLimiting();
@@ -297,7 +296,6 @@ catch (Exception exception)
     throw;
 }
 
-// Configure the HTTP request pipeline.
 if (renderForwardedHeadersOptions is not null)
 {
     app.UseForwardedHeaders(renderForwardedHeadersOptions);
@@ -310,7 +308,6 @@ if (!app.Environment.IsDevelopment())
         ExceptionHandlingPath = "/Home/Error",
         SuppressDiagnosticsCallback = _ => true
     });
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
