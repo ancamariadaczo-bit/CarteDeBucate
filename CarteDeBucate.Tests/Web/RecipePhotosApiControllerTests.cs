@@ -69,14 +69,14 @@ public sealed class RecipePhotosApiControllerTests
     }
 
     [Fact]
-    public async Task Reconcile_WhenRequestedThroughHttp_ShouldReturnNotFound()
+    public async Task Reconcile_WhenPostedThroughHttp_ShouldReturnMethodNotAllowed()
     {
         using HttpClient client = CreateClient(
             AuthenticationApiWebApplicationFactory.UserAId,
             AuthenticationApiWebApplicationFactory.UserAEmail);
         using HttpResponseMessage response = await client.PostAsync("/api/photos/reconcile", null);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
     }
 
     private HttpClient CreateClient(int? userId = null, string? email = null)
