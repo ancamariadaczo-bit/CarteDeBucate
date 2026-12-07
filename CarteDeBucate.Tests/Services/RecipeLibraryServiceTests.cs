@@ -3,6 +3,8 @@ using System.Text.Json;
 
 public class RecipeLibraryServiceTests
 {
+    private static readonly Guid AccountUuid = Guid.NewGuid();
+
     [Fact]
     public void GetRecipeSummaries_WhenNoUserIsLoggedIn_ShouldReturnAllSummaries()
     {
@@ -945,12 +947,7 @@ public class RecipeLibraryServiceTests
 
         FakeRecipeRepository repository = new() { Recipes = [expectedRecipe] };
 
-        CurrentUserContext currentUserContext = new();
-        currentUserContext.SetCurrentUser(new User
-        {
-            Id = userId,
-            Email = "ana"
-        });
+        CurrentUserContext currentUserContext = CreateCurrentUserContext(userId);
 
         ThrowingRecipeCacheService cache = new();
         RecordingRecipeLibraryLogger logger = new();
@@ -988,7 +985,7 @@ public class RecipeLibraryServiceTests
         Assert.Same(cachedRecipe, result);
         Assert.Equal(1, cache.GetCallCount);
         Assert.Equal(cachedRecipe.Id, cache.RecipeIdPassedToGet);
-        Assert.Equal(userId, cache.UserIdPassedToGet);
+        Assert.Equal(AccountUuid, cache.AccountUuidPassedToGet);
         Assert.Equal(0, cache.SetCallCount);
         Assert.False(repository.GetRecipeByIdWasCalled);
         Assert.False(repository.GetRecipeByIdAndUserIdWasCalled);
@@ -1020,7 +1017,7 @@ public class RecipeLibraryServiceTests
         Assert.True(repository.GetRecipeByIdAndUserIdWasCalled);
         Assert.Equal(1, cache.SetCallCount);
         Assert.Same(expectedRecipe, cache.RecipePassedToSet);
-        Assert.Equal(userId, cache.UserIdPassedToSet);
+        Assert.Equal(AccountUuid, cache.AccountUuidPassedToSet);
     }
 
     [Fact]
@@ -1129,7 +1126,7 @@ public class RecipeLibraryServiceTests
         Assert.True(result.IsSuccess);
         Assert.Equal(1, cache.RemoveCallCount);
         Assert.Equal(updatedRecipe.Id, cache.RecipeIdPassedToRemove);
-        Assert.Equal(userId, cache.UserIdPassedToRemove);
+        Assert.Equal(AccountUuid, cache.AccountUuidPassedToRemove);
     }
 
     [Fact]
@@ -1178,7 +1175,7 @@ public class RecipeLibraryServiceTests
         Assert.True(result.IsSuccess);
         Assert.Equal(1, cache.RemoveCallCount);
         Assert.Equal(recipe.Id, cache.RecipeIdPassedToRemove);
-        Assert.Equal(userId, cache.UserIdPassedToRemove);
+        Assert.Equal(AccountUuid, cache.AccountUuidPassedToRemove);
     }
 
     [Fact]
@@ -1241,6 +1238,7 @@ public class RecipeLibraryServiceTests
         currentUserContext.SetCurrentUser(new User
         {
             Id = userId,
+            AccountUuid = AccountUuid,
             Email = "ana"
         });
 
@@ -1364,17 +1362,17 @@ public class RecipeLibraryServiceTests
 
     private sealed class ThrowingRecipeCacheService : IRecipeCacheService
     {
-        public Task<Recipe?> GetAsync(int recipeId, int userId, CancellationToken cancellationToken = default)
+        public Task<Recipe?> GetAsync(int recipeId, Guid accountUuid, CancellationToken cancellationToken = default)
         {
             return Task.FromException<Recipe?>(new JsonException("Cached recipe contains malformed JSON."));
         }
 
-        public Task SetAsync(Recipe recipe, int userId, CancellationToken cancellationToken = default)
+        public Task SetAsync(Recipe recipe, Guid accountUuid, CancellationToken cancellationToken = default)
         {
             return Task.CompletedTask;
         }
 
-        public Task RemoveAsync(int recipeId, int userId, CancellationToken cancellationToken = default)
+        public Task RemoveAsync(int recipeId, Guid accountUuid, CancellationToken cancellationToken = default)
         {
             return Task.CompletedTask;
         }

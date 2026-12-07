@@ -109,11 +109,13 @@ public class RecipeLibraryService : IRecipeLibraryService
             return GetRecipeById(recipeId);
         }
 
-        if (_recipeCacheService != null)
+        Guid accountUuid = _currentUserContext?.AccountUuid ?? Guid.Empty;
+
+        if (_recipeCacheService != null && accountUuid != Guid.Empty)
         {
             try
             {
-                Recipe? cachedRecipe = await _recipeCacheService.GetAsync(recipeId, userId.Value);
+                Recipe? cachedRecipe = await _recipeCacheService.GetAsync(recipeId, accountUuid);
 
                 if (cachedRecipe != null)
                 {
@@ -128,11 +130,11 @@ public class RecipeLibraryService : IRecipeLibraryService
 
         Recipe? recipe = _recipeRepository.GetRecipeByIdAndUserId(recipeId, userId.Value);
 
-        if (recipe != null && _recipeCacheService != null)
+        if (recipe != null && _recipeCacheService != null && accountUuid != Guid.Empty)
         {
             try
             {
-                await _recipeCacheService.SetAsync(recipe, userId.Value);
+                await _recipeCacheService.SetAsync(recipe, accountUuid);
             }
             catch (Exception exception)
             {
@@ -396,14 +398,16 @@ public class RecipeLibraryService : IRecipeLibraryService
 
     private async Task InvalidateRecipeCacheAsync(int recipeId)
     {
-        if (_recipeCacheService == null || !CurrentUserId.HasValue)
+        Guid accountUuid = _currentUserContext?.AccountUuid ?? Guid.Empty;
+
+        if (_recipeCacheService == null || accountUuid == Guid.Empty)
         {
             return;
         }
 
         try
         {
-            await _recipeCacheService.RemoveAsync(recipeId, CurrentUserId.Value);
+            await _recipeCacheService.RemoveAsync(recipeId, accountUuid);
         }
         catch (Exception exception)
         {

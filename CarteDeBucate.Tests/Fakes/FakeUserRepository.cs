@@ -17,6 +17,7 @@ public class FakeUserRepository : IUserRepository
                 : Users.Max(existingUser => existingUser.Id) + 1;
         }
 
+        user.AccountUuid = Guid.NewGuid();
         AddWasCalled = true;
         AddedUser = user;
         Users.Add(user);
@@ -35,9 +36,10 @@ public class FakeUserRepository : IUserRepository
         return Users.FirstOrDefault(user => user.Id == userId);
     }
 
-    public long? GetSecurityVersion(int userId)
+    public long? GetSecurityVersion(int userId, Guid accountUuid)
     {
-        return GetById(userId)?.SecurityVersion;
+        User? user = GetById(userId);
+        return user?.AccountUuid == accountUuid ? user.SecurityVersion : null;
     }
 
     public bool IncrementSecurityVersion(int userId)

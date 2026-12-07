@@ -32,6 +32,21 @@ public class HttpCurrentUserContext : ICurrentUserContext
         }
     }
 
+    public Guid? AccountUuid
+    {
+        get
+        {
+            ClaimsPrincipal? principal = _httpContextAccessor.HttpContext?.User;
+
+            if (principal?.Identity?.IsAuthenticated == true)
+            {
+                return AccountUuidClaim.TryRead(principal, out Guid accountUuid) ? accountUuid : null;
+            }
+
+            return _currentRequestUser?.AccountUuid;
+        }
+    }
+
     public string? Email =>
         _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.Email)
         ?? _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.Name)

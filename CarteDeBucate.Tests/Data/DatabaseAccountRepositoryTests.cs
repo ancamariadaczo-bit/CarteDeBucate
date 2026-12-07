@@ -44,6 +44,32 @@ public class DatabaseAccountRepositoryTests
     }
 
     [Fact]
+    public void Register_WhenSameEmailIsRegisteredAfterRemoval_ShouldUseNewAccountUuid()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            const string email = "anca@example.com";
+            DatabaseUserRepository users = new(databasePath);
+            repository.Register(CreateRequest(email, 1));
+            User original = Assert.IsType<User>(users.GetByEmail(email));
+
+            using SqliteConnection connection = OpenConnection(databasePath);
+            using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM Users WHERE Id = $userId;";
+            command.Parameters.AddWithValue("$userId", original.Id);
+            Assert.Equal(1, command.ExecuteNonQuery());
+
+            AccountRegistrationResult result = repository.Register(CreateRequest(email, 2));
+            User replacement = Assert.IsType<User>(users.GetByEmail(email));
+
+            Assert.Equal(AccountRegistrationResultCode.Success, result.Code);
+            Assert.NotEqual(Guid.Empty, original.AccountUuid);
+            Assert.NotEqual(Guid.Empty, replacement.AccountUuid);
+            Assert.NotEqual(original.AccountUuid, replacement.AccountUuid);
+        });
+    }
+
+    [Fact]
     public void Register_WhenEmailAlreadyExists_ShouldReturnDuplicateEmail()
     {
         WithRepository((repository, databasePath) =>
@@ -1188,8 +1214,7 @@ public class DatabaseAccountRepositoryTests
 
         try
         {
-            DatabaseInitializer initializer = new DatabaseInitializer(databasePath);
-            initializer.Initialize();
+            AppServiceFactory.EnsureDatabaseIsUpToDate(databasePath);
 
             DatabaseAccountRepository repository = new DatabaseAccountRepository(databasePath);
             test(repository, databasePath);
@@ -1212,8 +1237,7 @@ public class DatabaseAccountRepositoryTests
 
         try
         {
-            DatabaseInitializer initializer = new DatabaseInitializer(databasePath);
-            initializer.Initialize();
+            AppServiceFactory.EnsureDatabaseIsUpToDate(databasePath);
 
             DatabaseAccountRepository repository = new DatabaseAccountRepository(databasePath);
             await test(repository, databasePath);

@@ -10,6 +10,8 @@ public class AuthenticationApiControllerTests
     private const string AuthenticationRedirectUrl =
         "https://extension-id.chromiumapp.org/authentication-callback";
 
+    private static readonly Guid AccountUuid = Guid.NewGuid();
+
     [Fact]
     public void GetCurrentUser_ShouldReturnUserIdAndEmailFromClaims()
     {
@@ -56,7 +58,7 @@ public class AuthenticationApiControllerTests
         IActionResult result = controller.CompleteExtensionAuthentication();
 
         RedirectResult redirectResult = Assert.IsType<RedirectResult>(result);
-        Assert.Equal((42, 1L), Assert.Single(codeService.CreateCodeCalls));
+        Assert.Equal((42, 1L, AccountUuid), Assert.Single(codeService.CreateCodeCalls));
         Assert.Equal(
             $"{AuthenticationRedirectUrl}?code={Uri.EscapeDataString(authenticationCode)}",
             redirectResult.Url);
@@ -121,7 +123,7 @@ public class AuthenticationApiControllerTests
             "issued-jwt",
             GetResponseProperty<string>(okResult.Value, "accessToken"));
         Assert.Equal(
-            ("42", "anca@example.com", 1L),
+            ("42", "anca@example.com", 1L, AccountUuid),
             Assert.Single(jwtTokenService.CreateTokenCalls));
     }
 
@@ -143,6 +145,27 @@ public class AuthenticationApiControllerTests
 
         Assert.IsType<BadRequestObjectResult>(firstResult);
         Assert.IsType<BadRequestObjectResult>(secondResult);
+        Assert.Empty(jwtTokenService.CreateTokenCalls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExchangeCode_WhenAccountUuidIsMissingOrDifferent_ShouldRejectCode(bool missingUuid)
+    {
+        FakeJwtTokenService jwtTokenService = new();
+        FakeExtensionAuthenticationCodeService codeService = new();
+        Guid oldAccountUuid = missingUuid ? Guid.Empty : Guid.NewGuid();
+        codeService.AddCode("old-code", CreateCodeData(42, accountUuid: oldAccountUuid));
+        AuthenticationApiController controller = CreateController(
+            jwtTokenService,
+            codeService,
+            CreateUserRepository(CreateVerifiedUser(42)));
+
+        IActionResult result = controller.ExchangeCode(
+            new ExchangeAuthenticationCodeRequest { Code = "old-code" });
+
+        Assert.IsType<BadRequestObjectResult>(result);
         Assert.Empty(jwtTokenService.CreateTokenCalls);
     }
 
@@ -254,6 +277,7 @@ public class AuthenticationApiControllerTests
         return new User
         {
             Id = id,
+            AccountUuid = AccountUuid,
             Email = "anca@example.com",
             EmailVerifiedAtUtc = emailVerified ? DateTime.UtcNow : null,
             SecurityVersion = securityVersion
@@ -262,11 +286,13 @@ public class AuthenticationApiControllerTests
 
     private static ExtensionAuthenticationCodeData CreateCodeData(
         int userId,
-        long securityVersion = 1)
+        long securityVersion = 1,
+        Guid? accountUuid = null)
     {
         return new ExtensionAuthenticationCodeData
         {
             UserId = userId,
+            AccountUuid = accountUuid ?? AccountUuid,
             SecurityVersion = securityVersion,
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(1)
         };
@@ -277,7 +303,7 @@ public class AuthenticationApiControllerTests
         string? email,
         long? securityVersion = 1)
     {
-        List<Claim> claims = [];
+        List<Claim> claims = [new Claim(AuthenticationClaimTypes.AccountUuid, AccountUuid.ToString("D"))];
 
         if (userId is not null)
         {
@@ -312,11 +338,11 @@ public class AuthenticationApiControllerTests
     {
         public string TokenToReturn { get; init; } = "test-jwt";
 
-        public List<(string UserId, string Email, long SecurityVersion)> CreateTokenCalls { get; } = [];
+        public List<(string UserId, string Email, long SecurityVersion, Guid AccountUuid)> CreateTokenCalls { get; } = [];
 
-        public string CreateToken(string userId, string email, long securityVersion)
+        public string CreateToken(string userId, string email, long securityVersion, Guid accountUuid)
         {
-            CreateTokenCalls.Add((userId, email, securityVersion));
+            CreateTokenCalls.Add((userId, email, securityVersion, accountUuid));
             return TokenToReturn;
         }
     }
@@ -328,13 +354,13 @@ public class AuthenticationApiControllerTests
 
         public string CodeToCreate { get; init; } = "created-code";
 
-        public List<(int UserId, long SecurityVersion)> CreateCodeCalls { get; } = [];
+        public List<(int UserId, long SecurityVersion, Guid AccountUuid)> CreateCodeCalls { get; } = [];
 
         public List<string> ConsumeCodeCalls { get; } = [];
 
-        public string CreateCode(int userId, long securityVersion)
+        public string CreateCode(int userId, long securityVersion, Guid accountUuid)
         {
-            CreateCodeCalls.Add((userId, securityVersion));
+            CreateCodeCalls.Add((userId, securityVersion, accountUuid));
             return CodeToCreate;
         }
 

@@ -317,7 +317,7 @@ public sealed class AccountPasswordServiceTests
             return User?.Id == userId ? User : null;
         }
 
-        public long? GetSecurityVersion(int userId) => throw new NotSupportedException();
+        public long? GetSecurityVersion(int userId, Guid accountUuid) => throw new NotSupportedException();
 
         public bool IncrementSecurityVersion(int userId) => throw new NotSupportedException();
 

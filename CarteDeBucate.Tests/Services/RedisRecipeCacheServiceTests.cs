@@ -4,15 +4,20 @@ using System.Text;
 
 public class RedisRecipeCacheServiceTests
 {
+    private const string Environment = "Test";
+    private static readonly Guid BootNamespace = Guid.NewGuid();
+    private static readonly Guid AccountUuid = Guid.NewGuid();
+    private static readonly Guid OtherAccountUuid = Guid.NewGuid();
+
     [Fact]
     public async Task GetAsync_WhenEntryDoesNotExist_ShouldReturnNull()
     {
         Dictionary<string, byte[]> entries = new Dictionary<string, byte[]>();
 
         IDistributedCache cache = new FakeDistributedCache(entries);
-        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache);
+        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache, Environment, BootNamespace);
 
-        var result = await cacheService.GetAsync(42, 7);
+        var result = await cacheService.GetAsync(42, AccountUuid);
 
         Assert.Null(result);
     }
@@ -25,12 +30,12 @@ public class RedisRecipeCacheServiceTests
         byte[] recipeBytes = JsonSerializer.SerializeToUtf8Bytes(recipe);
 
         Dictionary<string, byte[]> entries = new Dictionary<string, byte[]>();
-        entries.Add("recipe:42:7", recipeBytes);
+        entries.Add($"recipe:{Environment}:{BootNamespace:D}:{AccountUuid:D}:42", recipeBytes);
 
         IDistributedCache cache = new FakeDistributedCache(entries);
-        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache);
+        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache, Environment, BootNamespace);
 
-        var result = await cacheService.GetAsync(42, 7);
+        var result = await cacheService.GetAsync(42, AccountUuid);
 
         Assert.NotNull(result);
         Assert.Equal(recipe.Name, result.Name);
@@ -58,15 +63,15 @@ public class RedisRecipeCacheServiceTests
 
         Dictionary<string, byte[]> entries = new Dictionary<string, byte[]>
         {
-            { "recipe:5:20", recipeBytesForUser20 },
-            { "recipe:5:30", recipeBytesForUser30 }
+            { $"recipe:{Environment}:{BootNamespace:D}:{AccountUuid:D}:5", recipeBytesForUser20 },
+            { $"recipe:{Environment}:{BootNamespace:D}:{OtherAccountUuid:D}:5", recipeBytesForUser30 }
         };
 
         IDistributedCache cache = new FakeDistributedCache(entries);
-        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache);
+        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache, Environment, BootNamespace);
 
-        var resultForUser20 = await cacheService.GetAsync(5, 20);
-        var resultForUser30 = await cacheService.GetAsync(5, 30);
+        var resultForUser20 = await cacheService.GetAsync(5, AccountUuid);
+        var resultForUser30 = await cacheService.GetAsync(5, OtherAccountUuid);
 
         Assert.NotNull(resultForUser20);
         Assert.NotNull(resultForUser30);
@@ -95,11 +100,11 @@ public class RedisRecipeCacheServiceTests
 
         Dictionary<string, byte[]> entries = new Dictionary<string, byte[]>();
         IDistributedCache cache = new FakeDistributedCache(entries);
-        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache);
+        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache, Environment, BootNamespace);
 
-        await cacheService.SetAsync(recipe, 7);
+        await cacheService.SetAsync(recipe, AccountUuid);
 
-        byte[]? storedBytes = await cache.GetAsync($"recipe:{recipe.Id}:{recipe.UserId}");
+        byte[]? storedBytes = await cache.GetAsync($"recipe:{Environment}:{BootNamespace:D}:{AccountUuid:D}:{recipe.Id}");
 
         Assert.NotNull(storedBytes);
 
@@ -116,11 +121,11 @@ public class RedisRecipeCacheServiceTests
 
         Dictionary<string, byte[]> entries = new Dictionary<string, byte[]>();
         IDistributedCache cache = new FakeDistributedCache(entries);
-        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache);
+        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache, Environment, BootNamespace);
 
-        await cacheService.SetAsync(recipe, 7);
+        await cacheService.SetAsync(recipe, AccountUuid);
 
-        byte[]? storedBytes = await cache.GetAsync($"recipe:{recipe.Id}:{recipe.UserId}");
+        byte[]? storedBytes = await cache.GetAsync($"recipe:{Environment}:{BootNamespace:D}:{AccountUuid:D}:{recipe.Id}");
 
         Assert.NotNull(storedBytes);
 
@@ -148,11 +153,11 @@ public class RedisRecipeCacheServiceTests
 
         Dictionary<string, byte[]> entries = new Dictionary<string, byte[]>();
         FakeDistributedCache cache = new FakeDistributedCache(entries);
-        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache);
+        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache, Environment, BootNamespace);
 
-        await cacheService.SetAsync(recipe, 7);
+        await cacheService.SetAsync(recipe, AccountUuid);
 
-        DistributedCacheEntryOptions? options = cache.GetOptions("recipe:42:7");
+        DistributedCacheEntryOptions? options = cache.GetOptions($"recipe:{Environment}:{BootNamespace:D}:{AccountUuid:D}:42");
 
         Assert.NotNull(options);
         Assert.Equal(TimeSpan.FromMinutes(30), options.AbsoluteExpirationRelativeToNow);
@@ -174,17 +179,17 @@ public class RedisRecipeCacheServiceTests
 
         Dictionary<string, byte[]> entries = new Dictionary<string, byte[]>
         {
-            { "recipe:5:20", recipeBytesForUser20 },
-            { "recipe:5:30", recipeBytesForUser30 }
+            { $"recipe:{Environment}:{BootNamespace:D}:{AccountUuid:D}:5", recipeBytesForUser20 },
+            { $"recipe:{Environment}:{BootNamespace:D}:{OtherAccountUuid:D}:5", recipeBytesForUser30 }
         };
 
         IDistributedCache cache = new FakeDistributedCache(entries);
-        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache);
+        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache, Environment, BootNamespace);
 
-        await cacheService.RemoveAsync(recipeForUser20.Id, 20);
+        await cacheService.RemoveAsync(recipeForUser20.Id, AccountUuid);
 
-        var resultForUser20 = await cacheService.GetAsync(recipeForUser20.Id, 20);
-        var resultForUser30 = await cacheService.GetAsync(recipeForUser30.Id, 30);
+        var resultForUser20 = await cacheService.GetAsync(recipeForUser20.Id, AccountUuid);
+        var resultForUser30 = await cacheService.GetAsync(recipeForUser30.Id, OtherAccountUuid);
 
         Assert.Null(resultForUser20);
         Assert.NotNull(resultForUser30);
@@ -207,20 +212,20 @@ public class RedisRecipeCacheServiceTests
 
         Dictionary<string, byte[]> entries = new()
         {
-            { "recipe:42:7", invalidJson }
+            { $"recipe:{Environment}:{BootNamespace:D}:{AccountUuid:D}:42", invalidJson }
         };
 
         FakeDistributedCache cache = new FakeDistributedCache(entries);
-        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache);
+        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache, Environment, BootNamespace);
 
-        await Assert.ThrowsAsync<JsonException>(() => cacheService.GetAsync(42, 7));
+        await Assert.ThrowsAsync<JsonException>(() => cacheService.GetAsync(42, AccountUuid));
     }
 
     [Fact]
     public async Task SetAsync_WhenCancellationIsRequested_ShouldThrow()
     {
         FakeDistributedCache cache = new FakeDistributedCache(new Dictionary<string, byte[]>());
-        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache);
+        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache, Environment, BootNamespace);
 
         Recipe recipe = new Recipe
         {
@@ -232,29 +237,46 @@ public class RedisRecipeCacheServiceTests
         CancellationToken cancelledToken = new CancellationToken(canceled: true);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => cacheService.SetAsync(recipe, 7, cancelledToken));
+            () => cacheService.SetAsync(recipe, AccountUuid, cancelledToken));
     }
 
     [Fact]
     public async Task GetAsync_WhenCancellationIsRequested_ShouldThrow()
     {
         FakeDistributedCache cache = new FakeDistributedCache(new Dictionary<string, byte[]>());
-        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache);
+        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache, Environment, BootNamespace);
         CancellationToken cancelledToken = new CancellationToken(canceled: true);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => cacheService.GetAsync(42, 7, cancelledToken));
+            () => cacheService.GetAsync(42, AccountUuid, cancelledToken));
     }
 
     [Fact]
     public async Task RemoveAsync_WhenCancellationIsRequested_ShouldThrow()
     {
         FakeDistributedCache cache = new FakeDistributedCache(new Dictionary<string, byte[]>());
-        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache);
+        IRecipeCacheService cacheService = new RedisRecipeCacheService(cache, Environment, BootNamespace);
         CancellationToken cancelledToken = new CancellationToken(canceled: true);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => cacheService.RemoveAsync(42, 7, cancelledToken));
+            () => cacheService.RemoveAsync(42, AccountUuid, cancelledToken));
+    }
+
+    [Fact]
+    public async Task GetAsync_WhenEnvironmentOrBootNamespaceChanges_ShouldMissEarlierEntries()
+    {
+        IDistributedCache cache = new FakeDistributedCache(new Dictionary<string, byte[]>());
+        IRecipeCacheService originalCache = new RedisRecipeCacheService(cache, Environment, BootNamespace);
+        IRecipeCacheService restartedCache = new RedisRecipeCacheService(cache, Environment, Guid.NewGuid());
+        IRecipeCacheService otherEnvironmentCache = new RedisRecipeCacheService(cache, "Other", BootNamespace);
+        Recipe recipe = CreateTestRecipe(7);
+        recipe.Id = 42;
+
+        await originalCache.SetAsync(recipe, AccountUuid);
+
+        Assert.NotNull(await originalCache.GetAsync(recipe.Id, AccountUuid));
+        Assert.Null(await restartedCache.GetAsync(recipe.Id, AccountUuid));
+        Assert.Null(await otherEnvironmentCache.GetAsync(recipe.Id, AccountUuid));
     }
 
     private static Recipe CreateTestRecipe(int? userId)
