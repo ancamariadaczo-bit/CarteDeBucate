@@ -196,7 +196,9 @@ public static class DatabaseScripts
     CREATE UNIQUE INDEX IX_Users_AccountUuid ON Users (AccountUuid);
 
     CREATE TRIGGER Users_RequireAccountUuid BEFORE INSERT ON Users
-    WHEN length(NEW.AccountUuid) <> 36
+    WHEN typeof(NEW.AccountUuid) <> 'text'
+        OR instr(NEW.AccountUuid, char(0)) > 0
+        OR length(NEW.AccountUuid) <> 36
         OR NEW.AccountUuid NOT GLOB '????????-????-????-????-????????????'
         OR length(replace(NEW.AccountUuid, '-', '')) <> 32
         OR replace(NEW.AccountUuid, '-', '') GLOB '*[^0-9a-f]*'

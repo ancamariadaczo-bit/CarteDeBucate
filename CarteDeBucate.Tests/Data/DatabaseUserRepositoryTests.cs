@@ -91,7 +91,7 @@ public class DatabaseUserRepositoryTests
     }
 
     [Fact]
-    public void Users_WhenSqlWritesTryToReplaceOrOmitAccountUuid_ShouldRejectThem()
+    public void Users_WhenSqlWritesViolateAccountUuidConstraints_ShouldRejectThem()
     {
         WithRepository((repository, databasePath) =>
         {
@@ -118,6 +118,9 @@ public class DatabaseUserRepositoryTests
                 VALUES ('maria@example.com', 'hash', 'salt', '2026-01-01', $uuid);
                 """;
             command.Parameters["$uuid"].Value = user.AccountUuid.ToString("D");
+            Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
+
+            command.Parameters["$uuid"].Value = $"{Guid.NewGuid():D}\0suffix";
             Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
             Assert.Equal(user.AccountUuid, repository.GetById(user.Id)?.AccountUuid);
         });
