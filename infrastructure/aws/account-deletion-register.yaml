@@ -1,0 +1,124 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private versioned account deletion register. Deploy a separate stack per environment.
+Resources:
+  RegisterBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+
+  RegisterBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Bucket: !Ref RegisterBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTls
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt RegisterBucket.Arn
+              - !Sub '${RegisterBucket.Arn}/*'
+            Condition:
+              Bool:
+                'aws:SecureTransport': 'false'
+          - Sid: RequireConditionalWrites
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${RegisterBucket.Arn}/v1/accounts/*'
+            Condition:
+              'Null':
+                's3:if-match': 'true'
+                's3:if-none-match': 'true'
+          - Sid: RequireExactReplacementVersion
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${RegisterBucket.Arn}/v1/accounts/*'
+            Condition:
+              StringEquals:
+                's3:if-match': '*'
+          - Sid: RequireCreateOnlyEnvironmentMarker
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${RegisterBucket.Arn}/v1/environment.json'
+            Condition:
+              StringNotEquals:
+                's3:if-none-match': '*'
+
+  ApplicationPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Read the marker and list, read and conditionally write account records.
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt RegisterBucket.Arn
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource:
+              - !Sub '${RegisterBucket.Arn}/v1/environment.json'
+              - !Sub '${RegisterBucket.Arn}/v1/accounts/*'
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub '${RegisterBucket.Arn}/v1/accounts/*'
+
+  OperatorPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Initialize the marker and administer retained account record versions.
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - s3:ListBucket
+              - s3:ListBucketVersions
+            Resource: !GetAtt RegisterBucket.Arn
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource:
+              - !Sub '${RegisterBucket.Arn}/v1/environment.json'
+              - !Sub '${RegisterBucket.Arn}/v1/accounts/*'
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub '${RegisterBucket.Arn}/v1/environment.json'
+            Condition:
+              StringEquals:
+                's3:if-none-match': '*'
+          - Effect: Allow
+            Action:
+              - s3:GetObjectVersion
+              - s3:DeleteObject
+              - s3:DeleteObjectVersion
+            Resource: !Sub '${RegisterBucket.Arn}/v1/accounts/*'
+
+Outputs:
+  BucketName:
+    Value: !Ref RegisterBucket
+  ApplicationPolicyArn:
+    Value: !Ref ApplicationPolicy
+  OperatorPolicyArn:
+    Value: !Ref OperatorPolicy

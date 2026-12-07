@@ -49,15 +49,33 @@ public class DatabaseMigrator
         command.Parameters.AddWithValue("$lineageUuid", Guid.NewGuid().ToString("D"));
         command.ExecuteNonQuery();
 
-        command.CommandText = "SELECT LineageUuid FROM DatabaseMetadata WHERE Id = 1;";
-        string storedUuid = (string)command.ExecuteScalar()!;
-        Guid lineageUuid = Guid.ParseExact(storedUuid, "D");
-        if (lineageUuid == Guid.Empty || storedUuid != lineageUuid.ToString("D"))
+        Guid lineageUuid = ReadLineageUuid(command);
+        transaction.Commit();
+        return lineageUuid;
+    }
+
+    public Guid ReadLineageUuid()
+    {
+        var connectionString = new SqliteConnectionStringBuilder(_connectionString)
         {
-            throw new InvalidOperationException("The database lineage UUID is invalid.");
+            Mode = SqliteOpenMode.ReadOnly
+        };
+        using var connection = new SqliteConnection(connectionString.ToString());
+        connection.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        return ReadLineageUuid(command);
+    }
+
+    private static Guid ReadLineageUuid(SqliteCommand command)
+    {
+        command.CommandText = "SELECT LineageUuid FROM DatabaseMetadata WHERE Id = 1;";
+        if (command.ExecuteScalar() is not string storedUuid ||
+            !Guid.TryParseExact(storedUuid, "D", out Guid lineageUuid) ||
+            lineageUuid == Guid.Empty || storedUuid != lineageUuid.ToString("D"))
+        {
+            throw new InvalidOperationException("The database lineage UUID is missing or invalid.");
         }
 
-        transaction.Commit();
         return lineageUuid;
     }
 

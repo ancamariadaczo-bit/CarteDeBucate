@@ -1,3 +1,5 @@
+using Amazon;
+using Amazon.S3;
 using CarteDeBucate.Web.Services.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using System.Text;
@@ -128,6 +130,30 @@ builder.Services.AddScoped<IAccountRegistrationService, AccountRegistrationServi
 builder.Services.AddScoped<IAccountPasswordResetService, AccountPasswordResetService>();
 builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
 builder.Services.AddScoped<IAccountPasswordService, AccountPasswordService>();
+
+IConfigurationSection deletionRegister = builder.Configuration.GetSection("AccountDeletionRegister");
+if (deletionRegister.Exists())
+{
+    string bucket = RequiredRegisterSetting("Bucket");
+    string region = RequiredRegisterSetting("Region");
+    string environmentId = RequiredRegisterSetting("EnvironmentId");
+
+    builder.Services.AddSingleton<IAmazonS3>(_ => new AmazonS3Client(new AmazonS3Config
+    {
+        RegionEndpoint = RegionEndpoint.GetBySystemName(region),
+        // A retry can obscure whether the first conditional write reached S3.
+        MaxErrorRetry = 0
+    }));
+    builder.Services.AddScoped<IAccountDeletionRegister>(services => new S3AccountDeletionRegister(
+        services.GetRequiredService<IAmazonS3>(), bucket, environmentId,
+        new DatabaseMigrator(databasePath).ReadLineageUuid()));
+
+    string RequiredRegisterSetting(string key) =>
+        deletionRegister[key] is { } value && !string.IsNullOrWhiteSpace(value)
+            ? value
+            : throw new InvalidOperationException($"AccountDeletionRegister:{key} is not configured.");
+}
+
 
 if (resendOptions.Enabled)
 {

@@ -171,9 +171,14 @@ public class DatabaseMigratorTests
             command.CommandText = "SELECT LineageUuid FROM DatabaseMetadata;";
             Assert.Null(command.ExecuteScalar());
 
-            Guid lineageUuid = new DatabaseMigrator(databasePath).BootstrapLineage();
+            var migrator = new DatabaseMigrator(databasePath);
+            Assert.Throws<InvalidOperationException>(() => migrator.ReadLineageUuid());
+            Assert.Null(command.ExecuteScalar());
+
+            Guid lineageUuid = migrator.BootstrapLineage();
 
             Assert.NotEqual(Guid.Empty, lineageUuid);
+            Assert.Equal(lineageUuid, new DatabaseMigrator(databasePath).ReadLineageUuid());
             Assert.Equal(lineageUuid, new DatabaseMigrator(databasePath).BootstrapLineage());
             Assert.Equal(lineageUuid.ToString("D"), command.ExecuteScalar());
         }
