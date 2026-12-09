@@ -513,5 +513,5 @@ obj/
 
 # Local account recovery files
 account-recovery/
-.account-recovery-enrolled.json
+.account-recovery-installation.json
 .account-recovery-root.json

@@ -11,5 +11,5 @@ recipes.json
 users.json
 appsettings.Development.json
 **/account-recovery
-**/.account-recovery-enrolled.json
+**/.account-recovery-installation.json
 **/.account-recovery-root.json

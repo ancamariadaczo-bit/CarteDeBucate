@@ -120,7 +120,7 @@ public sealed class AccountRecoveryProcessTests
                     Assert.True(File.Exists(fixture.DatabasePath));
                     Assert.True(File.Exists(fixture.RegisterPath));
                     Assert.True(File.Exists(fixture.PhotoMarkerPath));
-                    Assert.True(File.Exists(fixture.EnrollmentPath));
+                    Assert.True(File.Exists(fixture.InstallationPath));
                     return;
                 }
             }

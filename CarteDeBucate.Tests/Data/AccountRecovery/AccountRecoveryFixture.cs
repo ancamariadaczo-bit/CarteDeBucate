@@ -5,9 +5,8 @@ internal sealed class AccountRecoveryFixture : IDisposable
     internal string PhotoRoot => Path.Combine(DirectoryPath, "recipe-photos");
     internal string RecoveryPath => Path.Combine(DirectoryPath, "account-recovery");
     internal string RegisterPath => Path.Combine(RecoveryPath, "deletions.json");
-    internal string IntentPath => Path.Combine(RecoveryPath, "initialization.json");
     internal string PhotoMarkerPath => Path.Combine(PhotoRoot, ".account-recovery-root.json");
-    internal string EnrollmentPath => Path.Combine(DirectoryPath, ".account-recovery-enrolled.json");
+    internal string InstallationPath => Path.Combine(DirectoryPath, ".account-recovery-installation.json");
 
     internal AccountRecoveryStorage Storage(DurableFiles? files = null) =>
         files is null

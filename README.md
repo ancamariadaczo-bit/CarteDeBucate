@@ -83,8 +83,9 @@ picks the ports.
 The bootstrap command exits after enrolling the configured SQLite database and
 photo root. Run it with the app stopped. Each checkout uses its own database,
 `account-recovery/` directory, photo root and backups. On subsequent runs,
-start the app with `./scripts/dev-run.sh`. Keep the recovery files if you
-replace SQLite from a backup.
+start the app with `./scripts/dev-run.sh`. The hidden
+`.account-recovery-installation.json` file next to SQLite shows `"state":"enrolled"`
+after bootstrap succeeds. Keep the recovery files if you replace SQLite from a backup.
 
 `dev-run.sh` starts the web app in Development and prints its URL. The main
 checkout runs on `https://localhost:7080` and `http://localhost:5080`, the

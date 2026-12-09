@@ -11,9 +11,8 @@ public sealed class AccountRecoveryStorage
     private readonly string _lockPath;
     private readonly string _registerPath;
     private readonly string _restorePath;
-    private readonly string _intentPath;
     private readonly string _photoMarkerPath;
-    private readonly string _enrollmentPath;
+    private readonly string _installationPath;
 
     public AccountRecoveryStorage(string databasePath, string photoRoot)
         : this(databasePath, photoRoot, new DurableFiles())
@@ -30,9 +29,8 @@ public sealed class AccountRecoveryStorage
         _lockPath = Path.Combine(_directory, "maintenance.lock");
         _registerPath = Path.Combine(_directory, "deletions.json");
         _restorePath = Path.Combine(_directory, "restore.json");
-        _intentPath = Path.Combine(_directory, "initialization.json");
         _photoMarkerPath = Path.Combine(_photoRoot, RecipePhotoStorageLayout.RootMarkerFileName);
-        _enrollmentPath = Path.Combine(_databaseDirectory, ".account-recovery-enrolled.json");
+        _installationPath = Path.Combine(_databaseDirectory, ".account-recovery-installation.json");
 
         if (_photoRoot == _databaseDirectory || _photoRoot == _directory ||
             _photoRoot.StartsWith(_directory + Path.DirectorySeparatorChar, StringComparison.Ordinal))
@@ -45,7 +43,7 @@ public sealed class AccountRecoveryStorage
 
     public void BootstrapEmptyStorage()
     {
-        if (DurableFiles.Exists(_directory, directory: true) || HasDatabaseOrPhotos())
+        if (DurableFiles.Exists(_directory, directory: true) || HasExistingData())
         {
             return;
         }
@@ -57,21 +55,21 @@ public sealed class AccountRecoveryStorage
     {
         DurableFiles.RequireDirectory(_databaseDirectory);
         if (!DurableFiles.Exists(_directory, directory: true) &&
-            (DurableFiles.Exists(_enrollmentPath) || DurableFiles.Exists(_photoMarkerPath)))
+            (DurableFiles.Exists(_installationPath) || DurableFiles.Exists(_photoMarkerPath)))
         {
-            throw new InvalidDataException("Account recovery state is missing from an enrolled volume.");
+            throw new InvalidDataException("The account recovery directory is missing for this installation.");
         }
 
         _files.EnsurePrivateDirectory(_directory);
         using SafeFileHandle ownership = _files.AcquireLock(_lockPath,
-            create: !DurableFiles.Exists(_enrollmentPath));
-        if (requireEmptyStorage && (HasDatabaseOrPhotos() ||
-            DurableFiles.Exists(_intentPath) || DurableFiles.Exists(_registerPath)))
+            create: !DurableFiles.Exists(_installationPath));
+        if (requireEmptyStorage && (HasExistingData() || DurableFiles.Exists(_registerPath)))
         {
             throw new InvalidDataException("Automatic account recovery bootstrap requires empty storage.");
         }
 
-        if (DurableFiles.Exists(_enrollmentPath))
+        RecoveryInstallation? installation = DurableFiles.Exists(_installationPath) ? ReadInstallation() : null;
+        if (installation?.IsEnrolled == true)
         {
             throw new InvalidOperationException("This database directory is already enrolled in account recovery.");
         }
@@ -87,11 +85,9 @@ public sealed class AccountRecoveryStorage
         DurableFiles.RequireDirectory(photoParent);
 
         DatabaseMigrator migrator = new(_databasePath);
-        RecoveryIdentity identity;
-        if (DurableFiles.Exists(_intentPath))
+        if (installation is not null)
         {
-            identity = ReadIdentity(_intentPath);
-            RecoveryJson.Require(ReadDatabaseLineage(migrator) == identity.LineageUuid);
+            RecoveryJson.Require(ReadDatabaseLineage(migrator) == installation.LineageUuid);
         }
         else
         {
@@ -102,14 +98,14 @@ public sealed class AccountRecoveryStorage
 
             _ = DurableFiles.Exists(_databasePath);
             AppServiceFactory.EnsureDatabaseIsUpToDate(_databasePath);
-            identity = new RecoveryIdentity(migrator.BootstrapLineage(), Guid.NewGuid());
+            installation = new RecoveryInstallation(migrator.BootstrapLineage(), Guid.NewGuid(), IsEnrolled: false);
             _files.SyncDirectory(_databaseDirectory);
         }
 
         bool registerExists = DurableFiles.Exists(_registerPath);
         if (DurableFiles.Exists(_photoMarkerPath))
         {
-            RecoveryJson.Require(ReadPhotoMarker() == identity.PhotoRootUuid);
+            RecoveryJson.Require(ReadPhotoMarker() == installation.PhotoRootUuid);
         }
         else if (registerExists)
         {
@@ -121,18 +117,18 @@ public sealed class AccountRecoveryStorage
         {
             registerBytes = DurableFiles.ReadPrivateFile(_registerPath);
             DeletionRegister register = DeletionRegisterJson.Read(registerBytes);
-            RecoveryJson.Require(register.LineageUuid == identity.LineageUuid &&
-                register.PhotoRootUuid == identity.PhotoRootUuid && register.Revision == 0);
+            RecoveryJson.Require(register.LineageUuid == installation.LineageUuid &&
+                register.PhotoRootUuid == installation.PhotoRootUuid && register.Revision == 0);
         }
         else
         {
-            DeletionRegister initial = new(identity.LineageUuid, identity.PhotoRootUuid, 0, []);
+            DeletionRegister initial = new(installation.LineageUuid, installation.PhotoRootUuid, 0, []);
             registerBytes = DeletionRegisterJson.Write(initial);
         }
 
         // A prior attempt may have made a name visible before its directory sync completed.
         // Before enrollment, explicitly republish only artifacts verified to belong to this intent.
-        _files.Replace(_intentPath, WriteIdentity(identity));
+        WriteInstallation(installation);
 
         if (!photoRootExists)
         {
@@ -146,12 +142,12 @@ public sealed class AccountRecoveryStorage
         _files.Replace(_photoMarkerPath, JsonSerializer.SerializeToUtf8Bytes(new
         {
             formatVersion = RecoveryJson.Version,
-            photoRootUuid = identity.PhotoRootUuid
+            photoRootUuid = installation.PhotoRootUuid
         }));
         _files.Replace(_registerPath, registerBytes);
 
-        _files.Replace(_enrollmentPath, WriteIdentity(identity));
-        return identity.LineageUuid;
+        WriteInstallation(installation with { IsEnrolled = true });
+        return installation.LineageUuid;
     }
 
     public AccountRecoveryDeployment OpenDeployment()
@@ -165,7 +161,12 @@ public sealed class AccountRecoveryStorage
                 throw new InvalidDataException("Account recovery has an incomplete restore.");
             }
 
-            RecoveryIdentity enrolled = ReadIdentity(_enrollmentPath);
+            RecoveryInstallation enrolled = ReadInstallation();
+            if (!enrolled.IsEnrolled)
+            {
+                throw new InvalidDataException("Account recovery initialization has not finished.");
+            }
+
             DurableFiles.RequireDirectory(_photoRoot);
             RecoveryJson.Require(ReadPhotoMarker() == enrolled.PhotoRootUuid);
             RecoveryJson.Require(ReadDatabaseLineage(new DatabaseMigrator(_databasePath)) == enrolled.LineageUuid);
@@ -180,12 +181,12 @@ public sealed class AccountRecoveryStorage
         }
     }
 
-    private bool HasDatabaseOrPhotos() =>
+    private bool HasExistingData() =>
         DurableFiles.Exists(_databasePath) ||
         DurableFiles.Exists(_databasePath + "-wal") ||
         DurableFiles.Exists(_databasePath + "-shm") ||
         DurableFiles.Exists(_databasePath + "-journal") ||
-        DurableFiles.Exists(_enrollmentPath) ||
+        DurableFiles.Exists(_installationPath) ||
         DurableFiles.Exists(_photoRoot, directory: true);
 
     private Guid ReadDatabaseLineage(DatabaseMigrator migrator)
@@ -206,24 +207,31 @@ public sealed class AccountRecoveryStorage
         return RecoveryJson.ReadUuid(fields["photoRootUuid"]);
     }
 
-    private static RecoveryIdentity ReadIdentity(string path)
+    private RecoveryInstallation ReadInstallation()
     {
-        using JsonDocument document = RecoveryJson.Parse(DurableFiles.ReadPrivateFile(path));
-        var fields = RecoveryJson.Fields(document.RootElement, "formatVersion", "lineageUuid", "photoRootUuid");
+        using JsonDocument document = RecoveryJson.Parse(DurableFiles.ReadPrivateFile(_installationPath));
+        var fields = RecoveryJson.Fields(document.RootElement, "formatVersion", "lineageUuid", "photoRootUuid", "state");
         RecoveryJson.Require(RecoveryJson.ReadLong(fields["formatVersion"]) == RecoveryJson.Version);
-        return new RecoveryIdentity(RecoveryJson.ReadUuid(fields["lineageUuid"]),
-            RecoveryJson.ReadUuid(fields["photoRootUuid"]));
+        bool enrolled = RecoveryJson.ReadString(fields["state"]) switch
+        {
+            "initializing" => false,
+            "enrolled" => true,
+            _ => throw new InvalidDataException("Invalid account recovery installation state.")
+        };
+        return new RecoveryInstallation(RecoveryJson.ReadUuid(fields["lineageUuid"]),
+            RecoveryJson.ReadUuid(fields["photoRootUuid"]), enrolled);
     }
 
-    private static byte[] WriteIdentity(RecoveryIdentity identity) =>
-        JsonSerializer.SerializeToUtf8Bytes(new
+    private void WriteInstallation(RecoveryInstallation installation) =>
+        _files.Replace(_installationPath, JsonSerializer.SerializeToUtf8Bytes(new
         {
             formatVersion = RecoveryJson.Version,
-            lineageUuid = identity.LineageUuid,
-            photoRootUuid = identity.PhotoRootUuid
-        });
+            lineageUuid = installation.LineageUuid,
+            photoRootUuid = installation.PhotoRootUuid,
+            state = installation.IsEnrolled ? "enrolled" : "initializing"
+        }));
 
-    private sealed record RecoveryIdentity(Guid LineageUuid, Guid PhotoRootUuid);
+    private sealed record RecoveryInstallation(Guid LineageUuid, Guid PhotoRootUuid, bool IsEnrolled);
 }
 
 public sealed class AccountRecoveryDeployment : IDisposable

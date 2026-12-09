@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using System.Text.Json;
 
 public sealed class AccountRecoveryStorageTests
 {
@@ -38,32 +39,52 @@ public sealed class AccountRecoveryStorageTests
     }
 
     [Theory]
-    [InlineData("initialization.json", false)]
-    [InlineData("initialization.json", true)]
+    [InlineData("initializing", false)]
+    [InlineData("initializing", true)]
     [InlineData(".account-recovery-root.json", false)]
     [InlineData(".account-recovery-root.json", true)]
     [InlineData("deletions.json", false)]
     [InlineData("deletions.json", true)]
-    [InlineData(".account-recovery-enrolled.json", false)]
+    [InlineData("enrolled", false)]
     public async Task Bootstrap_WhenInterrupted_ShouldResumeWithoutChangingPublishedIdentities(
-        string fileName, bool published)
+        string boundary, bool published)
     {
         using AccountRecoveryFixture fixture = new();
-        AccountRecoveryStorage interrupted = fixture.Storage(new BootstrapInterruption(fileName, published));
+        AccountRecoveryStorage interrupted = fixture.Storage(new BootstrapInterruption(boundary, published));
         Assert.Throws<IOException>(() => interrupted.Bootstrap());
         Guid originalLineage = new DatabaseMigrator(fixture.DatabasePath).ReadLineage();
-        byte[]? intent = File.Exists(fixture.IntentPath) ? File.ReadAllBytes(fixture.IntentPath) : null;
+        using JsonDocument? pending = File.Exists(fixture.InstallationPath)
+            ? JsonDocument.Parse(File.ReadAllBytes(fixture.InstallationPath))
+            : null;
         byte[]? photoMarker = File.Exists(fixture.PhotoMarkerPath) ? File.ReadAllBytes(fixture.PhotoMarkerPath) : null;
         byte[]? register = File.Exists(fixture.RegisterPath) ? File.ReadAllBytes(fixture.RegisterPath) : null;
 
-        Assert.ThrowsAny<IOException>(() => interrupted.OpenDeployment());
+        if (pending is null)
+        {
+            Assert.Throws<FileNotFoundException>(() => interrupted.OpenDeployment());
+        }
+        else
+        {
+            Assert.Equal("initializing", pending.RootElement.GetProperty("state").GetString());
+            Assert.Throws<InvalidDataException>(() => interrupted.OpenDeployment());
+        }
 
         AccountRecoveryStorage recovered = fixture.Storage();
         Assert.Equal(originalLineage, recovered.Bootstrap());
-        if (intent is not null)
+        using JsonDocument completed = JsonDocument.Parse(File.ReadAllBytes(fixture.InstallationPath));
+        Assert.Equal("enrolled", completed.RootElement.GetProperty("state").GetString());
+        if (pending is not null)
         {
-            Assert.Equal(intent, File.ReadAllBytes(fixture.IntentPath));
+            foreach (string key in new[] { "lineageUuid", "photoRootUuid" })
+            {
+                Assert.Equal(pending.RootElement.GetProperty(key).GetGuid(),
+                    completed.RootElement.GetProperty(key).GetGuid());
+            }
         }
+
+        Assert.Single(Directory.GetFiles(fixture.DirectoryPath, ".account-recovery-*.json"));
+        Assert.Equal(new[] { "deletions.json", "maintenance.lock" },
+            Directory.GetFiles(fixture.RecoveryPath).Select(Path.GetFileName).Order(StringComparer.Ordinal));
 
         if (photoMarker is not null)
         {
@@ -88,7 +109,7 @@ public sealed class AccountRecoveryStorageTests
     {
         using AccountRecoveryFixture fixture = new();
         AccountRecoveryStorage storage = fixture.Storage(new BootstrapInterruption(
-            ".account-recovery-enrolled.json", afterPublication: true));
+            "enrolled", afterPublication: true));
 
         Assert.Throws<IOException>(() => storage.Bootstrap());
         Assert.Throws<InvalidOperationException>(() => storage.Bootstrap());
@@ -99,6 +120,7 @@ public sealed class AccountRecoveryStorageTests
     [Theory]
     [InlineData("directory")]
     [InlineData("register")]
+    [InlineData("installation")]
     [InlineData("database")]
     [InlineData("photo root")]
     [InlineData("lock")]
@@ -112,6 +134,7 @@ public sealed class AccountRecoveryStorageTests
         {
             "directory" => fixture.RecoveryPath,
             "register" => fixture.RegisterPath,
+            "installation" => fixture.InstallationPath,
             "database" => fixture.DatabasePath,
             "lock" => Path.Combine(fixture.RecoveryPath, "maintenance.lock"),
             _ => fixture.PhotoRoot
@@ -131,7 +154,7 @@ public sealed class AccountRecoveryStorageTests
             using AccountRecoveryDeployment deployment = storage.OpenDeployment();
             await deployment.ValidateStartupAsync(CancellationToken.None);
         });
-        if (lost == "directory")
+        if (lost is "directory" or "installation")
         {
             Assert.Throws<InvalidDataException>(() => storage.Bootstrap());
         }
@@ -247,11 +270,31 @@ public sealed class AccountRecoveryStorageTests
         Assert.Throws<InvalidDataException>(() => storage.OpenDeployment());
     }
 
-    private sealed class BootstrapInterruption(string fileName, bool afterPublication) : DurableFiles
+    [Fact]
+    public void OpenDeployment_WhenInstallationStateIsUnknown_ShouldFailClosed()
+    {
+        using AccountRecoveryFixture fixture = new();
+        AccountRecoveryStorage storage = fixture.Storage();
+        storage.Bootstrap();
+        string installed = File.ReadAllText(fixture.InstallationPath);
+        File.WriteAllText(fixture.InstallationPath,
+            installed.Replace("\"enrolled\"", "\"unexpected\"", StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => storage.OpenDeployment());
+    }
+
+    private sealed class BootstrapInterruption(string boundary, bool afterPublication) : DurableFiles
     {
         internal override void Replace(string path, ReadOnlySpan<byte> content)
         {
-            bool interrupt = Path.GetFileName(path) == fileName;
+            string name = Path.GetFileName(path);
+            if (name == ".account-recovery-installation.json")
+            {
+                using JsonDocument installation = JsonDocument.Parse(content.ToArray());
+                name = installation.RootElement.GetProperty("state").GetString()!;
+            }
+
+            bool interrupt = name == boundary;
             if (interrupt && !afterPublication)
             {
                 throw new IOException("Bootstrap interrupted before publication.");
