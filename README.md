@@ -166,6 +166,12 @@ After a push, GitHub Actions runs the same script, `./scripts/check.sh`, again i
 
 Render is configured to deploy only after the CI checks pass.
 
+For a disposable Render demo, set `AccountRecovery__BootstrapEmptyStorage=true`
+on that service. The start command then initializes recovery before serving when
+SQLite, its sidecar files, the photo root and the recovery files are all absent.
+For storage that survives deploys, use the explicit bootstrap command once with
+the app offline. A missing register for an existing database keeps startup closed.
+
 See [Code review](#code-review) for the review that runs on each pull request.
 
 For more information, see the page [How to: test and deploy](https://app.plane.so/cartedebucate/projects/79a91058-4927-469c-a296-cf8b04f74799/pages/abdb14b3-d4ac-4b43-baa6-fe88f6360541) in Plane.

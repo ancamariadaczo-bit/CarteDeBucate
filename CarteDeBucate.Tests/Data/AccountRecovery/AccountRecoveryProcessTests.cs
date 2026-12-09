@@ -103,22 +103,64 @@ public sealed class AccountRecoveryProcessTests
         Assert.Fail("The child did not reach the interruption boundary.");
     }
 
+    [Fact]
+    public async Task Host_WhenAutomaticBootstrapIsEnabledForEmptyStorage_ShouldStart()
+    {
+        using AccountRecoveryFixture fixture = new();
+        ProcessStartInfo start = HostStartInfo(fixture, fixture.PhotoRoot, automaticBootstrap: true);
+        using Process child = Process.Start(start)!;
+        Task<string> errors = child.StandardError.ReadToEndAsync();
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        try
+        {
+            while (await child.StandardOutput.ReadLineAsync(timeout.Token) is string line)
+            {
+                if (line.Contains("Now listening", StringComparison.OrdinalIgnoreCase))
+                {
+                    Assert.True(File.Exists(fixture.DatabasePath));
+                    Assert.True(File.Exists(fixture.RegisterPath));
+                    Assert.True(File.Exists(fixture.PhotoMarkerPath));
+                    Assert.True(File.Exists(fixture.EnrollmentPath));
+                    return;
+                }
+            }
+
+            Assert.Fail($"The automatically initialized host did not start. {await errors}");
+        }
+        finally
+        {
+            if (!child.HasExited)
+            {
+                child.Kill(entireProcessTree: true);
+                await child.WaitForExitAsync();
+            }
+        }
+    }
+
     [Theory]
     [InlineData("competing process")]
     [InlineData("missing register")]
     [InlineData("corrupt register")]
     [InlineData("uninitialized database")]
+    [InlineData("existing database with automatic bootstrap")]
+    [InlineData("missing register with automatic bootstrap")]
     [InlineData("wrong photo root")]
     public async Task Host_WhenRecoveryCannotBeVerified_ShouldExitBeforeListenerAndBackupWorker(string failure)
     {
         using AccountRecoveryFixture fixture = new();
         AccountRecoveryStorage storage = fixture.Storage();
-        if (failure != "uninitialized database")
+        byte[]? originalDatabase = null;
+        if (failure == "existing database with automatic bootstrap")
+        {
+            AppServiceFactory.EnsureDatabaseIsUpToDate(fixture.DatabasePath);
+            originalDatabase = File.ReadAllBytes(fixture.DatabasePath);
+        }
+        else if (failure != "uninitialized database")
         {
             storage.Bootstrap();
         }
 
-        if (failure == "missing register")
+        if (failure is "missing register" or "missing register with automatic bootstrap")
         {
             File.Delete(fixture.RegisterPath);
         }
@@ -137,15 +179,8 @@ public sealed class AccountRecoveryProcessTests
         using AccountRecoveryDeployment? owner = failure == "competing process"
             ? storage.OpenDeployment()
             : null;
-        ProcessStartInfo start = StartInfo(AppContext.BaseDirectory);
-        start.ArgumentList.Add(typeof(Program).Assembly.Location);
-        start.Environment["DatabasePath"] = fixture.DatabasePath;
-        start.Environment["RecipePhotosPath"] = photoRoot;
-        start.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
-        start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
-        start.Environment["DOTNET_ENVIRONMENT"] = "Development";
-        start.Environment["Jwt__Key"] = "account-recovery-test-signing-key-not-used-in-production";
-        start.Environment["Application__PublicBaseUrl"] = "https://localhost";
+        ProcessStartInfo start = HostStartInfo(fixture, photoRoot,
+            automaticBootstrap: failure.EndsWith("automatic bootstrap", StringComparison.Ordinal));
 
         using Process child = Process.Start(start)!;
         Task<string> output = child.StandardOutput.ReadToEndAsync();
@@ -174,6 +209,34 @@ public sealed class AccountRecoveryProcessTests
             Assert.False(Directory.Exists(fixture.RecoveryPath));
             Assert.False(Directory.Exists(fixture.PhotoRoot));
         }
+
+        if (originalDatabase is not null)
+        {
+            Assert.Equal(originalDatabase, File.ReadAllBytes(fixture.DatabasePath));
+            Assert.False(Directory.Exists(fixture.RecoveryPath));
+            Assert.False(Directory.Exists(fixture.PhotoRoot));
+        }
+
+        if (failure == "missing register with automatic bootstrap")
+        {
+            Assert.False(File.Exists(fixture.RegisterPath));
+        }
+    }
+
+    private static ProcessStartInfo HostStartInfo(
+        AccountRecoveryFixture fixture, string photoRoot, bool automaticBootstrap)
+    {
+        ProcessStartInfo start = StartInfo(AppContext.BaseDirectory);
+        start.ArgumentList.Add(typeof(Program).Assembly.Location);
+        start.Environment["DatabasePath"] = fixture.DatabasePath;
+        start.Environment["RecipePhotosPath"] = photoRoot;
+        start.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
+        start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
+        start.Environment["DOTNET_ENVIRONMENT"] = "Development";
+        start.Environment["Jwt__Key"] = "account-recovery-test-signing-key-not-used-in-production";
+        start.Environment["Application__PublicBaseUrl"] = "https://localhost";
+        start.Environment["AccountRecovery__BootstrapEmptyStorage"] = automaticBootstrap ? "true" : "false";
+        return start;
     }
 
     private static ProcessStartInfo StartInfo(string directory) => new("dotnet")

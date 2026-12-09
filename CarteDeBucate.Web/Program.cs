@@ -48,6 +48,11 @@ if (bootstrapAccountIdentity)
     return;
 }
 
+if (builder.Configuration.GetValue<bool>("AccountRecovery:BootstrapEmptyStorage"))
+{
+    recovery.BootstrapEmptyStorage();
+}
+
 using AccountRecoveryDeployment deployment = recovery.OpenDeployment();
 await deployment.ValidateStartupAsync(CancellationToken.None);
 builder.Services.AddSingleton(deployment);

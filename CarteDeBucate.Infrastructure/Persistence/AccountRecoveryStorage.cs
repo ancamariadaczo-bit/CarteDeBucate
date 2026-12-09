@@ -41,7 +41,19 @@ public sealed class AccountRecoveryStorage
         }
     }
 
-    public Guid Bootstrap()
+    public Guid Bootstrap() => Bootstrap(requireEmptyStorage: false);
+
+    public void BootstrapEmptyStorage()
+    {
+        if (DurableFiles.Exists(_directory, directory: true) || HasDatabaseOrPhotos())
+        {
+            return;
+        }
+
+        Bootstrap(requireEmptyStorage: true);
+    }
+
+    private Guid Bootstrap(bool requireEmptyStorage)
     {
         DurableFiles.RequireDirectory(_databaseDirectory);
         if (!DurableFiles.Exists(_directory, directory: true) &&
@@ -53,6 +65,12 @@ public sealed class AccountRecoveryStorage
         _files.EnsurePrivateDirectory(_directory);
         using SafeFileHandle ownership = _files.AcquireLock(_lockPath,
             create: !DurableFiles.Exists(_enrollmentPath));
+        if (requireEmptyStorage && (HasDatabaseOrPhotos() ||
+            DurableFiles.Exists(_intentPath) || DurableFiles.Exists(_registerPath)))
+        {
+            throw new InvalidDataException("Automatic account recovery bootstrap requires empty storage.");
+        }
+
         if (DurableFiles.Exists(_enrollmentPath))
         {
             throw new InvalidOperationException("This database directory is already enrolled in account recovery.");
@@ -161,6 +179,14 @@ public sealed class AccountRecoveryStorage
             throw;
         }
     }
+
+    private bool HasDatabaseOrPhotos() =>
+        DurableFiles.Exists(_databasePath) ||
+        DurableFiles.Exists(_databasePath + "-wal") ||
+        DurableFiles.Exists(_databasePath + "-shm") ||
+        DurableFiles.Exists(_databasePath + "-journal") ||
+        DurableFiles.Exists(_enrollmentPath) ||
+        DurableFiles.Exists(_photoRoot, directory: true);
 
     private Guid ReadDatabaseLineage(DatabaseMigrator migrator)
     {
