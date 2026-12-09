@@ -510,3 +510,8 @@ obj/
 
 # Drafts of design documents before they go to Plane (see AGENTS.md)
 .drafts/
+
+# Local account recovery files
+account-recovery/
+.account-recovery-enrolled.json
+.account-recovery-root.json

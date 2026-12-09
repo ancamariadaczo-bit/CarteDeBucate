@@ -25,13 +25,31 @@ string databasePath = Path.IsPathFullyQualified(configuredDatabasePath)
     ? Path.GetFullPath(configuredDatabasePath)
     : Path.GetFullPath(configuredDatabasePath, builder.Environment.ContentRootPath);
 
+string databaseDirectoryPath = Path.GetDirectoryName(databasePath)
+    ?? throw new InvalidOperationException("DatabasePath must have a parent directory.");
+
+string? configuredRecipePhotosPath = builder.Configuration["RecipePhotosPath"];
+
+if (string.IsNullOrWhiteSpace(configuredRecipePhotosPath))
+{
+    throw new InvalidOperationException("RecipePhotosPath is not configured.");
+}
+
+string recipePhotosPath = Path.IsPathFullyQualified(configuredRecipePhotosPath)
+    ? Path.GetFullPath(configuredRecipePhotosPath)
+    : Path.GetFullPath(configuredRecipePhotosPath, databaseDirectoryPath);
+
+AccountRecoveryStorage recovery = new(databasePath, recipePhotosPath);
 if (bootstrapAccountIdentity)
 {
-    AppServiceFactory.EnsureDatabaseIsUpToDate(databasePath);
-    Guid lineageUuid = new DatabaseMigrator(databasePath).BootstrapLineage();
+    Guid lineageUuid = recovery.Bootstrap();
     Console.WriteLine($"Database lineage UUID: {lineageUuid:D}");
     return;
 }
+
+using AccountRecoveryDeployment deployment = recovery.OpenDeployment();
+await deployment.ValidateStartupAsync(CancellationToken.None);
+builder.Services.AddSingleton(deployment.Register);
 
 ForwardedHeadersOptions? renderForwardedHeadersOptions =
     RenderForwardedHeadersConfiguration.CreateOptions(
@@ -46,20 +64,6 @@ EmailConfigurationValidator.Validate(
     applicationOptions,
     resendOptions,
     builder.Environment.IsProduction());
-
-string databaseDirectoryPath = Path.GetDirectoryName(databasePath)
-    ?? throw new InvalidOperationException("DatabasePath must have a parent directory.");
-
-string? configuredRecipePhotosPath = builder.Configuration["RecipePhotosPath"];
-
-if (string.IsNullOrWhiteSpace(configuredRecipePhotosPath))
-{
-    throw new InvalidOperationException("RecipePhotosPath is not configured.");
-}
-
-string recipePhotosPath = Path.IsPathFullyQualified(configuredRecipePhotosPath)
-    ? Path.GetFullPath(configuredRecipePhotosPath)
-    : Path.GetFullPath(configuredRecipePhotosPath, databaseDirectoryPath);
 
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 builder.Services.AddControllersWithViews().AddViewLocalization();

@@ -38,6 +38,12 @@ public class DatabaseMigrator
         using SqliteConnection connection = new SqliteConnection(_connectionString);
         connection.Open();
 
+        using (SqliteCommand durability = connection.CreateCommand())
+        {
+            durability.CommandText = "PRAGMA synchronous = EXTRA;";
+            durability.ExecuteNonQuery();
+        }
+
         using SqliteTransaction transaction = connection.BeginTransaction();
         using SqliteCommand command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -49,15 +55,36 @@ public class DatabaseMigrator
         command.Parameters.AddWithValue("$lineageUuid", Guid.NewGuid().ToString("D"));
         command.ExecuteNonQuery();
 
-        command.CommandText = "SELECT LineageUuid FROM DatabaseMetadata WHERE Id = 1;";
-        string storedUuid = (string)command.ExecuteScalar()!;
-        Guid lineageUuid = Guid.ParseExact(storedUuid, "D");
-        if (lineageUuid == Guid.Empty || storedUuid != lineageUuid.ToString("D"))
+        Guid lineageUuid = ReadLineage(command);
+        transaction.Commit();
+        return lineageUuid;
+    }
+
+    public Guid ReadLineage()
+    {
+        SqliteConnectionStringBuilder options = new(_connectionString)
         {
-            throw new InvalidOperationException("The database lineage UUID is invalid.");
+            // The installed database may need SQLite's own journal recovery before a read.
+            Mode = SqliteOpenMode.ReadWrite,
+            Pooling = false
+        };
+        using SqliteConnection connection = new(options.ToString());
+        connection.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        return ReadLineage(command);
+    }
+
+    private static Guid ReadLineage(SqliteCommand command)
+    {
+        command.CommandText = "SELECT Id, LineageUuid FROM DatabaseMetadata;";
+        using SqliteDataReader reader = command.ExecuteReader();
+        if (!reader.Read() || reader.GetInt64(0) != 1 || reader.GetValue(1) is not string storedUuid ||
+            !Guid.TryParseExact(storedUuid, "D", out Guid lineageUuid) ||
+            lineageUuid == Guid.Empty || storedUuid != lineageUuid.ToString("D") || reader.Read())
+        {
+            throw new InvalidDataException("The database lineage UUID is missing or invalid.");
         }
 
-        transaction.Commit();
         return lineageUuid;
     }
 

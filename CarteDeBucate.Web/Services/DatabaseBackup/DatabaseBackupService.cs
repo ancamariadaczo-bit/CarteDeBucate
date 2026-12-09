@@ -6,7 +6,7 @@ public class DatabaseBackupService : IDatabaseBackupService
 {
     private readonly ILogger<DatabaseBackupService> _logger;
     private readonly string _databasePath;
-    private readonly IWebHostEnvironment _environment;
+    private readonly string _backupDirectory;
 
     private const int RetentionDays = 7;
 
@@ -17,7 +17,9 @@ public class DatabaseBackupService : IDatabaseBackupService
     {
         _logger = logger;
         _databasePath = databasePath;
-        _environment = environment;
+        _backupDirectory = Path.Combine(
+            environment.IsProduction() ? environment.ContentRootPath : Path.GetDirectoryName(databasePath)!,
+            "Backups");
     }
 
     public async Task CreateBackupAsync(CancellationToken cancellationToken)
@@ -28,13 +30,11 @@ public class DatabaseBackupService : IDatabaseBackupService
             Mode = SqliteOpenMode.ReadOnly
         }.ToString();
 
-        string backupDirectory = Path.Combine(_environment.ContentRootPath, "Backups");
-
-        Directory.CreateDirectory(backupDirectory);
+        Directory.CreateDirectory(_backupDirectory);
 
         string fileName = $"recipes-{DateTime.UtcNow:yyyy-MM-dd-HH-mm-ss}.db";
 
-        string backupPath = Path.Combine(backupDirectory, fileName);
+        string backupPath = Path.Combine(_backupDirectory, fileName);
         string temporaryBackupPath = $"{backupPath}.tmp";
 
         _logger.LogInformation("Starting database backup. Destination: {BackupPath}", backupPath);
@@ -86,9 +86,7 @@ public class DatabaseBackupService : IDatabaseBackupService
 
     public void DeleteOldBackups()
     {
-        string backupDirectory = Path.Combine(_environment.ContentRootPath, "Backups");
-
-        if (!Directory.Exists(backupDirectory))
+        if (!Directory.Exists(_backupDirectory))
         {
             _logger.LogInformation("Backup directory does not exist. No old backups to delete.");
 
@@ -98,7 +96,7 @@ public class DatabaseBackupService : IDatabaseBackupService
         DateTime cutoffDate = DateTime.UtcNow.AddDays(-RetentionDays);
 
         FileInfo[] oldBackups =
-            new DirectoryInfo(backupDirectory)
+            new DirectoryInfo(_backupDirectory)
                 .GetFiles("*.db")
                 .Where(file => file.LastWriteTimeUtc < cutoffDate)
                 .ToArray();

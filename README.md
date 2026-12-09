@@ -67,10 +67,11 @@ The project uses:
 
 ## Running locally
 
-Two commands get a checkout or a worktree running:
+Set up a checkout or worktree and initialize its local recovery files once:
 
 ```bash
 ./scripts/dev-setup.sh
+./scripts/dev-run.sh -- --bootstrap-account-identity
 ./scripts/dev-run.sh
 ```
 
@@ -78,6 +79,12 @@ Two commands get a checkout or a worktree running:
 version CI uses (22), restores the packages, sets `Jwt:Key` in user secrets to
 a random value if it is missing, installs the Recipe Clipper dependencies and checks the HTTPS development certificate. Last, it
 picks the ports.
+
+The bootstrap command exits after enrolling the configured SQLite database and
+photo root. Run it with the app stopped. Each checkout uses its own database,
+`account-recovery/` directory, photo root and backups. On subsequent runs,
+start the app with `./scripts/dev-run.sh`. Keep the recovery files if you
+replace SQLite from a backup.
 
 `dev-run.sh` starts the web app in Development and prints its URL. The main
 checkout runs on `https://localhost:7080` and `http://localhost:5080`, the

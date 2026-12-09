@@ -1260,6 +1260,7 @@ public sealed class AuthenticationApiWebApplicationFactory
             "CarteDeBucate.AuthenticationPipelineTests",
             Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_temporaryDirectory);
+        new AccountRecoveryStorage(DatabasePath, PhotoRoot).Bootstrap();
     }
 
     public RecipeSaveProbe SaveProbe { get; } = new();
@@ -1433,6 +1434,7 @@ public sealed class AuthenticationApiWebApplicationFactory
         return new Dictionary<string, string?>
         {
             ["DatabasePath"] = DatabasePath,
+            ["RecipePhotosPath"] = PhotoRoot,
             ["Application:PublicBaseUrl"] = "https://integration.example.test",
             ["Jwt:Key"] = TestJwtKey,
             ["Jwt:Issuer"] = TestJwtIssuer,
@@ -1446,6 +1448,7 @@ public sealed class AuthenticationApiWebApplicationFactory
     }
 
     private string DatabasePath => Path.Combine(_temporaryDirectory, "recipes.db");
+    private string PhotoRoot => Path.Combine(_temporaryDirectory, "recipe-photos");
 
     private static string CreateTokenWithClaims(
         string userId,

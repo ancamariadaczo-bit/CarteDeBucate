@@ -38,6 +38,17 @@ public sealed class FileSystemRecipePhotoStorageInventoryTests : IDisposable
     }
 
     [Fact]
+    public void GetFinalFiles_WhenRecoveryMarkerExists_ShouldIgnoreTheMarker()
+    {
+        File.WriteAllText(Path.Combine(_rootPath, RecipePhotoStorageLayout.RootMarkerFileName), "{}");
+
+        var inventory = _storage.GetFinalFiles();
+
+        Assert.Empty(inventory.Items);
+        Assert.Equal(0, inventory.InvalidEntryCount);
+    }
+
+    [Fact]
     public async Task GetInventories_WithMultipleItems_ShouldReturnAllItems()
     {
         _ = await StageContentAsync([1]);
