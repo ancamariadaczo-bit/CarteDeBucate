@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 
+[Collection(nameof(AccountRecoverySubprocessCollection))]
 public sealed class AccountRecoveryProcessTests
 {
     private const string ProbeDirectory = "CDB_TEST_RECOVERY_PROBE_DIRECTORY";
@@ -182,4 +183,10 @@ public sealed class AccountRecoveryProcessTests
         RedirectStandardError = true,
         UseShellExecute = false
     };
+}
+
+// A fork can briefly inherit a lock held by another test before close-on-exec runs.
+[CollectionDefinition(nameof(AccountRecoverySubprocessCollection), DisableParallelization = true)]
+public sealed class AccountRecoverySubprocessCollection
+{
 }
