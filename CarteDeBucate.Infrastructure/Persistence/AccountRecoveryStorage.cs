@@ -213,6 +213,8 @@ public sealed class AccountRecoveryDeployment : IDisposable
 
     public IDeletionRegister Register => _register;
 
+    public bool IsPublicationUncertain => _register.IsPublicationUncertain;
+
     public async Task ValidateStartupAsync(CancellationToken cancellationToken)
     {
         DeletionRegister register = await Register.ReadValidatedAsync(cancellationToken);

@@ -1,4 +1,5 @@
 using CarteDeBucate.Web.Services.Authentication;
+using CarteDeBucate.Web.Services.Authorization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -49,6 +50,7 @@ if (bootstrapAccountIdentity)
 
 using AccountRecoveryDeployment deployment = recovery.OpenDeployment();
 await deployment.ValidateStartupAsync(CancellationToken.None);
+builder.Services.AddSingleton(deployment);
 builder.Services.AddSingleton(deployment.Register);
 
 ForwardedHeadersOptions? renderForwardedHeadersOptions =
@@ -337,6 +339,7 @@ app.UseRouting();
 
 app.UseCors("ChromeExtension");
 
+app.UseMiddleware<AccountRecoveryAvailabilityMiddleware>();
 app.UseAuthentication();
 app.UseRequestLocalization(localizationOptions);
 app.UseRateLimiter();

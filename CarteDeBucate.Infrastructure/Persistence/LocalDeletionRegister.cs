@@ -9,6 +9,8 @@ internal sealed class LocalDeletionRegister(
     private byte[]? _lastBytes;
     private Exception? _unresolvedPublication;
 
+    internal bool IsPublicationUncertain => Volatile.Read(ref _unresolvedPublication) is not null;
+
     public async Task<DeletionRegister> ReadValidatedAsync(CancellationToken cancellationToken)
     {
         await _writer.WaitAsync(cancellationToken);
@@ -58,6 +60,11 @@ internal sealed class LocalDeletionRegister(
             }
             catch (DurablePublicationException exception)
             {
+                if (exception.ReplacementStarted)
+                {
+                    Volatile.Write(ref _unresolvedPublication, exception);
+                }
+
                 Exception? verificationError = InspectPublication(predecessor,
                     exception.ReplacementStarted ? successor : null);
                 if (!exception.ReplacementStarted && verificationError is null)
@@ -66,9 +73,9 @@ internal sealed class LocalDeletionRegister(
                 }
 
                 // A pathname can expose the new bytes even when the rename is not durable.
-                _unresolvedPublication = verificationError is null
+                Volatile.Write(ref _unresolvedPublication, verificationError is null
                     ? exception
-                    : new AggregateException(exception, verificationError);
+                    : new AggregateException(exception, verificationError));
                 return DeletionRegisterUpdate.Uncertain;
             }
 
