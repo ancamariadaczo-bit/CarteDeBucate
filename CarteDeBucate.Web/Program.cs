@@ -51,7 +51,6 @@ if (bootstrapAccountIdentity)
 using AccountRecoveryDeployment deployment = recovery.OpenDeployment();
 await deployment.ValidateStartupAsync(CancellationToken.None);
 builder.Services.AddSingleton(deployment);
-builder.Services.AddSingleton(deployment.Register);
 
 ForwardedHeadersOptions? renderForwardedHeadersOptions =
     RenderForwardedHeadersConfiguration.CreateOptions(

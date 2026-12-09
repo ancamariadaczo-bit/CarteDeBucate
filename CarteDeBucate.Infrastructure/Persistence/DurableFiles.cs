@@ -168,9 +168,17 @@ internal class DurableFiles
         }
     }
 
+    // Linux ARM uses different bits for O_DIRECTORY and O_NOFOLLOW.
+    internal static (int Directory, int NoFollow) LinuxOpenFlags(Architecture architecture) =>
+        architecture is Architecture.Arm or Architecture.Arm64
+            ? (0x4000, 0x8000)
+            : (0x10000, 0x20000);
+
     internal virtual void SyncDirectory(string path)
     {
-        int openDirectory = OperatingSystem.IsLinux() ? 0x10000 : 0x100000;
+        int openDirectory = OperatingSystem.IsLinux()
+            ? LinuxOpenFlags(RuntimeInformation.ProcessArchitecture).Directory
+            : 0x100000;
         using SafeFileHandle handle = OpenNative(path, openDirectory,
             "Unable to open the account recovery directory for sync.");
         if (NativeSync(handle) != 0)
@@ -186,7 +194,9 @@ internal class DurableFiles
             throw new PlatformNotSupportedException("Account recovery requires Linux or macOS.");
         }
 
-        int noFollow = OperatingSystem.IsLinux() ? 0x20000 : 0x100;
+        int noFollow = OperatingSystem.IsLinux()
+            ? LinuxOpenFlags(RuntimeInformation.ProcessArchitecture).NoFollow
+            : 0x100;
         int closeOnExec = OperatingSystem.IsLinux() ? 0x80000 : 0x1000000;
         int descriptor = NativeOpen(path, flags | noFollow | closeOnExec);
         if (descriptor < 0)
