@@ -73,6 +73,17 @@ public class FallbackAuthorizationTests
     }
 
     [Fact]
+    public async Task Logout_WhenSignedOut_ShouldRedirectToSignIn()
+    {
+        using HttpClient client = CreateClient(_factory);
+
+        using HttpResponseMessage response = await client.PostAsync("/Account/Logout", content: null);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/Account/Login", response.Headers.Location?.AbsolutePath);
+    }
+
+    [Fact]
     public async Task MissingEndpoint_WhenSignedOut_ShouldReturnNotFound()
     {
         using HttpClient client = CreateClient(_factory);
