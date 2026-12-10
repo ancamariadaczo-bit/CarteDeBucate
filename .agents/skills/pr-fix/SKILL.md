@@ -106,8 +106,7 @@ This step is mandatory, also when nothing was fixed. Post one new comment in the
 Decided by <the user's name>. Applied by <the agent>.
 ```
 
-- When the round holds obvious fixes, the last line also says `Obvious fixes decided by <the agent>.`, so the user knows they can still undo them.
-
+- When the round holds obvious fixes, the last line also says `Obvious fixes decided by <the agent>.`, so the user knows they can still undo them. When every row was an obvious fix, the user decided nothing, so the last line reads only `Obvious fixes decided by <the agent>. Applied by <the agent>.`
 - `Decision` is exactly one of `Fixed`, `Rejected`, `Deferred`, or `Open` in an automatic round. `SKIP` and `NOT VALID` both end as `Rejected`, with the reason.
 - Then leave a short reply on each line thread that has a row: the decision and the commit or the reason, in one line. Do not resolve the thread; the person who wrote the comment closes it.
 - Never write a secret value into the comment.
