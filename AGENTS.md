@@ -79,7 +79,7 @@ A feature is a change to the product. A change that alters behaviour goes throug
 - Small changes such as bug fixes and chores skip the four steps. They need only a work item with enough detail.
 - Technical work that a user never sees, such as a new package, an API used only by our own apps, a migration or the switch-over, has no PRD. It goes HLD, DTD, sub-items. When an API serves a screen, the HLD of that screen designs the endpoints together with the screen, and the API item gets only a DTD and sub-items, after that HLD is Ready.
 - If you find that a page and the code disagree, or that a page is missing something you need, stop and say so. Do not fill the gap with a guess.
-- A design is not a stone tablet. When a work item, PRD, HLD or DTD asks for something that looks unneeded, too complex, or already built elsewhere, say so before you build that part, with the reason and what dropping it would cost. A person decides.
+- A design is not a stone tablet. When a work item, brief, PRD, HLD or DTD asks for something that looks unneeded, too complex, or already built elsewhere, say so, with the reason and what dropping it would cost. Do it when you write the next document from it, and again before you build that part. A person decides.
 
 ## Ideas
 
