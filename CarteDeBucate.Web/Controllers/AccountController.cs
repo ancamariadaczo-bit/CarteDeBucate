@@ -47,6 +47,7 @@ public class AccountController : Controller
         });
     }
 
+    [AllowAnonymous]
     [HttpPost]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting(AuthenticationRateLimitPolicies.Login)]
@@ -493,6 +494,7 @@ public class AccountController : Controller
         return RedirectToAction(nameof(Login));
     }
 
+    [AllowAnonymous]
     public IActionResult AccessDenied()
     {
         _logger.LogWarning(

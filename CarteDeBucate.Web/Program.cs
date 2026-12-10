@@ -2,6 +2,7 @@ using CarteDeBucate.Web.Services.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using CarteDeBucate.Web.BackgroundServices;
 using CarteDeBucate.Web.Services;
@@ -106,6 +107,21 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             };
             options.EventsType = typeof(SecurityVersionJwtBearerEvents);
         });
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder()
+        .RequireAssertion(context =>
+        {
+            if (context.User.Identities.Any(identity => identity.IsAuthenticated))
+            {
+                return true;
+            }
+
+            // Routing handles missing paths and generates a plain, metadata-free endpoint for 405 responses.
+            return context.Resource is HttpContext httpContext &&
+                httpContext.GetEndpoint() is null or
+                    (not RouteEndpoint and { DisplayName: "405 HTTP Method Not Supported", Metadata.Count: 0 });
+        })
+        .Build());
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton(applicationOptions);
@@ -321,7 +337,7 @@ app.UseRequestLocalization(localizationOptions);
 app.UseRateLimiter();
 app.UseAuthorization();
 
-app.MapStaticAssets();
+app.MapStaticAssets().AllowAnonymous();
 
 app.MapControllers();
 
