@@ -3,13 +3,11 @@ using CarteDeBucate.Web.Services.Authentication;
 
 public class AuthenticatedSessionValidatorTests
 {
-    private const string AccountUuid = "ee19dbc4-e940-441d-9e7a-933abca2db53";
-
     [Fact]
     public void IsValid_WhenClaimsMatchThePersistedSecurityVersion_ShouldReturnTrue()
     {
         FakeUserRepository userRepository = CreateUserRepository(
-            new User { Id = 7, SecurityVersion = 3, AccountUuid = Guid.Parse(AccountUuid) });
+            new User { Id = 7, SecurityVersion = 3 });
         AuthenticatedSessionValidator validator = new(userRepository);
 
         bool isValid = validator.IsValid(CreatePrincipal("7", "3"));
@@ -81,7 +79,7 @@ public class AuthenticatedSessionValidatorTests
         string securityVersion)
     {
         FakeUserRepository userRepository = CreateUserRepository(
-            new User { Id = 7, SecurityVersion = 3, AccountUuid = Guid.Parse(AccountUuid) });
+            new User { Id = 7, SecurityVersion = 3 });
         AuthenticatedSessionValidator validator = new(userRepository);
 
         bool isValid = validator.IsValid(CreatePrincipal("7", securityVersion));
@@ -117,8 +115,7 @@ public class AuthenticatedSessionValidatorTests
 
     private static ClaimsPrincipal CreatePrincipal(
         string? userId,
-        string? securityVersion,
-        string? accountUuid = AccountUuid)
+        string? securityVersion)
     {
         List<Claim> claims = [];
 
@@ -134,11 +131,6 @@ public class AuthenticatedSessionValidatorTests
                 securityVersion));
         }
 
-        if (accountUuid is not null)
-        {
-            claims.Add(new Claim(AuthenticationClaimTypes.AccountUuid, accountUuid));
-        }
-
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
     }
 
@@ -150,7 +142,7 @@ public class AuthenticatedSessionValidatorTests
 
         public User? GetById(int userId) => throw new NotSupportedException();
 
-        public long? GetSecurityVersion(int userId, Guid accountUuid) =>
+        public long? GetSecurityVersion(int userId) =>
             throw new InvalidOperationException("The database is unavailable.");
 
         public bool IncrementSecurityVersion(int userId) =>

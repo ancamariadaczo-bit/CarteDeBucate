@@ -15,7 +15,7 @@ public class ExtensionAuthenticationCodeService
         _timeProvider = timeProvider;
     }
 
-    public string CreateCode(int userId, long securityVersion, Guid accountUuid)
+    public string CreateCode(int userId, long securityVersion)
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
 
@@ -34,7 +34,6 @@ public class ExtensionAuthenticationCodeService
         {
             UserId = userId,
             SecurityVersion = securityVersion,
-            AccountUuid = accountUuid,
             ExpiresAt = now.AddMinutes(2)
         };
 

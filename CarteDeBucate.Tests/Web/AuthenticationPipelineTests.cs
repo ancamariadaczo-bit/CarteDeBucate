@@ -846,41 +846,6 @@ public class AuthenticationPipelineTests
                 StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Credentials_WithMissingOrDifferentAccountUuid_ShouldBeRejected(bool includeAccountUuid)
-    {
-        using AuthenticationApiWebApplicationFactory factory = new();
-        using HttpClient tokenClient = CreateClient(factory);
-        using HttpClient cookieClient = CreateClient(factory);
-        User user = GetUser(factory, AuthenticationApiWebApplicationFactory.UserAId);
-        Guid oldAccountUuid = Guid.NewGuid();
-
-        tokenClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            factory.CreateToken(
-                user.Id.ToString(),
-                user.Email,
-                user.SecurityVersion,
-                includeAccountUuid: includeAccountUuid,
-                accountUuid: oldAccountUuid));
-        cookieClient.DefaultRequestHeaders.Add(
-            "Cookie",
-            factory.CreateCookie(
-                user.Id,
-                user.Email,
-                user.SecurityVersion,
-                includeAccountUuid: includeAccountUuid,
-                accountUuid: oldAccountUuid));
-
-        using HttpResponseMessage tokenResponse = await tokenClient.GetAsync("/api/authentication/me");
-        using HttpResponseMessage cookieResponse = await cookieClient.GetAsync("/api/authentication/extension-complete");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, tokenResponse.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, cookieResponse.StatusCode);
-    }
-
     [Fact]
     public async Task Cors_WithConfiguredExtensionOrigin_ShouldAllowTheOrigin()
     {
@@ -942,7 +907,14 @@ public class AuthenticationPipelineTests
         AuthenticationApiWebApplicationFactory factory,
         int userId)
     {
-        return GetUser(factory, userId).SecurityVersion;
+        using IServiceScope scope = factory.Services.CreateScope();
+        long? securityVersion = scope.ServiceProvider
+            .GetRequiredService<IUserRepository>()
+            .GetSecurityVersion(userId);
+
+        Assert.NotNull(securityVersion);
+
+        return securityVersion.Value;
     }
 
     private static User GetUser(
@@ -1269,19 +1241,11 @@ public sealed class AuthenticationApiWebApplicationFactory
         string userId,
         string email,
         long securityVersion = 1,
-        bool includeSecurityVersion = true,
-        bool includeAccountUuid = true,
-        Guid? accountUuid = null)
+        bool includeSecurityVersion = true)
     {
-        Guid uuid = accountUuid ?? ReadAccountUuid(int.Parse(userId));
-
-        if (!includeSecurityVersion || !includeAccountUuid)
+        if (!includeSecurityVersion)
         {
-            return CreateTokenWithClaims(
-                userId,
-                email,
-                includeSecurityVersion ? securityVersion : null,
-                includeAccountUuid ? uuid : null);
+            return CreateTokenWithoutSecurityVersion(userId, email);
         }
 
         IConfiguration configuration = new ConfigurationBuilder()
@@ -1289,16 +1253,14 @@ public sealed class AuthenticationApiWebApplicationFactory
             .Build();
 
         return new JwtTokenService(configuration)
-            .CreateToken(userId, email, securityVersion, uuid);
+            .CreateToken(userId, email, securityVersion);
     }
 
     public string CreateCookie(
         int userId,
         string email,
         long securityVersion,
-        bool includeSecurityVersion = true,
-        bool includeAccountUuid = true,
-        Guid? accountUuid = null)
+        bool includeSecurityVersion = true)
     {
         List<Claim> claims =
         [
@@ -1314,12 +1276,6 @@ public sealed class AuthenticationApiWebApplicationFactory
                 securityVersion.ToString()));
         }
 
-        if (includeAccountUuid)
-        {
-            Guid uuid = accountUuid ?? ReadAccountUuid(userId);
-            claims.Add(new Claim(AuthenticationClaimTypes.AccountUuid, uuid.ToString("D")));
-        }
-
         ClaimsIdentity identity = new(
             claims,
             CookieAuthenticationDefaults.AuthenticationScheme);
@@ -1332,13 +1288,6 @@ public sealed class AuthenticationApiWebApplicationFactory
             CookieAuthenticationDefaults.AuthenticationScheme);
 
         return $"{options.Cookie.Name}={options.TicketDataFormat.Protect(ticket)}";
-    }
-
-    private Guid ReadAccountUuid(int userId)
-    {
-        using IServiceScope scope = Services.CreateScope();
-        return scope.ServiceProvider.GetRequiredService<IUserRepository>()
-            .GetById(userId)?.AccountUuid ?? Guid.NewGuid();
     }
 
     protected override IHost CreateHost(IHostBuilder builder)
@@ -1447,11 +1396,7 @@ public sealed class AuthenticationApiWebApplicationFactory
 
     private string DatabasePath => Path.Combine(_temporaryDirectory, "recipes.db");
 
-    private static string CreateTokenWithClaims(
-        string userId,
-        string email,
-        long? securityVersion,
-        Guid? accountUuid)
+    private static string CreateTokenWithoutSecurityVersion(string userId, string email)
     {
         List<Claim> claims =
         [
@@ -1460,16 +1405,6 @@ public sealed class AuthenticationApiWebApplicationFactory
             new Claim(ClaimTypes.Name, email),
             new Claim(ClaimTypes.Email, email)
         ];
-        if (securityVersion.HasValue)
-        {
-            claims.Add(new Claim(AuthenticationClaimTypes.SecurityVersion, securityVersion.Value.ToString()));
-        }
-
-        if (accountUuid.HasValue)
-        {
-            claims.Add(new Claim(AuthenticationClaimTypes.AccountUuid, accountUuid.Value.ToString("D")));
-        }
-
         SigningCredentials signingCredentials = new(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(TestJwtKey)),
             SecurityAlgorithms.HmacSha256);
@@ -1499,7 +1434,7 @@ internal sealed class ThrowingPasswordUpdateUserRepository : IUserRepository
 
     public User? GetById(int userId) => _inner.GetById(userId);
 
-    public long? GetSecurityVersion(int userId, Guid accountUuid) => _inner.GetSecurityVersion(userId, accountUuid);
+    public long? GetSecurityVersion(int userId) => _inner.GetSecurityVersion(userId);
 
     public bool IncrementSecurityVersion(int userId) => _inner.IncrementSecurityVersion(userId);
 

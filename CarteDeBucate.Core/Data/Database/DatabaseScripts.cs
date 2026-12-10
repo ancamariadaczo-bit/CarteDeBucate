@@ -184,41 +184,6 @@ public static class DatabaseScripts
         CreateUserEmailTokensActivePurposeIndex + "\n" +
         CreateUserEmailTokensUserPurposeExpiryIndex;
 
-    public const string AddAccountIdentityAndLineage = """
-    ALTER TABLE Users ADD COLUMN AccountUuid TEXT NOT NULL DEFAULT '';
-
-    UPDATE Users SET AccountUuid =
-        lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' ||
-            substr(hex(randomblob(2)), 2) || '-' ||
-            substr('89ab', (random() & 3) + 1, 1) || substr(hex(randomblob(2)), 2) ||
-            '-' || hex(randomblob(6)));
-
-    CREATE UNIQUE INDEX IX_Users_AccountUuid ON Users (AccountUuid);
-
-    CREATE TRIGGER Users_RequireAccountUuid BEFORE INSERT ON Users
-    WHEN typeof(NEW.AccountUuid) <> 'text'
-        OR instr(NEW.AccountUuid, char(0)) > 0
-        OR length(NEW.AccountUuid) <> 36
-        OR NEW.AccountUuid NOT GLOB '????????-????-????-????-????????????'
-        OR length(replace(NEW.AccountUuid, '-', '')) <> 32
-        OR replace(NEW.AccountUuid, '-', '') GLOB '*[^0-9a-f]*'
-        OR NEW.AccountUuid = '00000000-0000-0000-0000-000000000000'
-    BEGIN
-        SELECT RAISE(ABORT, 'AccountUuid must be a nonempty canonical UUID');
-    END;
-
-    CREATE TRIGGER Users_KeepAccountUuid BEFORE UPDATE OF AccountUuid ON Users
-    WHEN NEW.AccountUuid IS NOT OLD.AccountUuid
-    BEGIN
-        SELECT RAISE(ABORT, 'AccountUuid cannot be changed');
-    END;
-
-    CREATE TABLE DatabaseMetadata (
-        Id INTEGER PRIMARY KEY CHECK (Id = 1),
-        LineageUuid TEXT NOT NULL
-    );
-    """;
-
     public const string AddUserIdToRecipes = """
     ALTER TABLE Recipes
         ADD COLUMN UserId INTEGER NULL REFERENCES Users(Id);

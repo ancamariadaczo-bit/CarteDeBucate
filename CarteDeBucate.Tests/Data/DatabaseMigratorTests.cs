@@ -125,65 +125,6 @@ public class DatabaseMigratorTests
     }
 
     [Fact]
-    public void ApplyMigrations_WhenUpgradingAccounts_ShouldKeepIdsAndAssignStableUuids()
-    {
-        string databasePath = CreateTemporaryDatabasePath();
-
-        try
-        {
-            new DatabaseInitializer(databasePath).Initialize();
-            int firstId = InsertOldUser(databasePath);
-            int secondId = InsertOldUser(databasePath, "maria@example.com");
-            DatabaseMigrator migrator = new(databasePath);
-            DatabaseUserRepository users = new(databasePath);
-
-            migrator.ApplyMigrations();
-            User first = Assert.IsType<User>(users.GetById(firstId));
-            User second = Assert.IsType<User>(users.GetById(secondId));
-            migrator.ApplyMigrations();
-
-            Assert.True(MigrationWasRecorded(databasePath, 10));
-            Assert.NotEqual(Guid.Empty, first.AccountUuid);
-            Assert.NotEqual(Guid.Empty, second.AccountUuid);
-            Assert.NotEqual(first.AccountUuid, second.AccountUuid);
-            Assert.Equal(first.AccountUuid, users.GetById(firstId)?.AccountUuid);
-            Assert.Equal(second.AccountUuid, users.GetById(secondId)?.AccountUuid);
-            Assert.Empty(ReadForeignKeyCheck(databasePath));
-        }
-        finally
-        {
-            DeleteDatabaseFile(databasePath);
-        }
-    }
-
-    [Fact]
-    public void BootstrapLineage_WhenRepeated_ShouldPreserveTheOriginalUuid()
-    {
-        string databasePath = CreateTemporaryDatabasePath();
-
-        try
-        {
-            AppServiceFactory.EnsureDatabaseIsUpToDate(databasePath);
-            using SqliteConnection connection =
-                new(SqliteConnectionStringFactory.Create(databasePath));
-            connection.Open();
-            using SqliteCommand command = connection.CreateCommand();
-            command.CommandText = "SELECT LineageUuid FROM DatabaseMetadata;";
-            Assert.Null(command.ExecuteScalar());
-
-            Guid lineageUuid = new DatabaseMigrator(databasePath).BootstrapLineage();
-
-            Assert.NotEqual(Guid.Empty, lineageUuid);
-            Assert.Equal(lineageUuid, new DatabaseMigrator(databasePath).BootstrapLineage());
-            Assert.Equal(lineageUuid.ToString("D"), command.ExecuteScalar());
-        }
-        finally
-        {
-            DeleteDatabaseFile(databasePath);
-        }
-    }
-
-    [Fact]
     public void ApplyMigrations_WhenTokenTableAllowsOnlyTwoPurposes_ShouldRebuildItAndKeepEveryRow()
     {
         string databasePath = CreateTemporaryDatabasePath();
@@ -429,7 +370,7 @@ public class DatabaseMigratorTests
         command.ExecuteNonQuery();
     }
 
-    private static int InsertOldUser(string databasePath, string email = "anca@example.com")
+    private static int InsertOldUser(string databasePath)
     {
         using SqliteConnection connection = new SqliteConnection($"Data Source={databasePath}");
         connection.Open();
@@ -447,7 +388,7 @@ public class DatabaseMigratorTests
 
             SELECT last_insert_rowid();
             """;
-        command.Parameters.AddWithValue("@Email", email);
+        command.Parameters.AddWithValue("@Email", "anca@example.com");
         command.Parameters.AddWithValue("@PasswordHash", "hash");
         command.Parameters.AddWithValue("@PasswordSalt", "salt");
         command.Parameters.AddWithValue("@CreatedAt", "2026-09-01T10:00:00.0000000Z");

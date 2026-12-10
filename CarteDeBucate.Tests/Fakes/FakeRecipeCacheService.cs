@@ -16,26 +16,26 @@ public class FakeRecipeCacheService : IRecipeCacheService
 
     public int? RecipeIdPassedToGet { get; private set; }
 
-    public Guid? AccountUuidPassedToGet { get; private set; }
+    public int? UserIdPassedToGet { get; private set; }
 
     public Recipe? RecipePassedToSet { get; private set; }
 
-    public Guid? AccountUuidPassedToSet { get; private set; }
+    public int? UserIdPassedToSet { get; private set; }
 
     public int? RecipeIdPassedToRemove { get; private set; }
 
-    public Guid? AccountUuidPassedToRemove { get; private set; }
+    public int? UserIdPassedToRemove { get; private set; }
 
     public Task<Recipe?> GetAsync(
         int recipeId,
-        Guid accountUuid,
+        int userId,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         GetCallCount++;
         RecipeIdPassedToGet = recipeId;
-        AccountUuidPassedToGet = accountUuid;
+        UserIdPassedToGet = userId;
 
         if (ExceptionToThrowOnGet is not null)
         {
@@ -47,14 +47,14 @@ public class FakeRecipeCacheService : IRecipeCacheService
 
     public Task SetAsync(
         Recipe recipe,
-        Guid accountUuid,
+        int userId,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         SetCallCount++;
         RecipePassedToSet = recipe;
-        AccountUuidPassedToSet = accountUuid;
+        UserIdPassedToSet = userId;
 
         if (ExceptionToThrowOnSet is not null)
         {
@@ -66,14 +66,14 @@ public class FakeRecipeCacheService : IRecipeCacheService
 
     public Task RemoveAsync(
         int recipeId,
-        Guid accountUuid,
+        int userId,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         RemoveCallCount++;
         RecipeIdPassedToRemove = recipeId;
-        AccountUuidPassedToRemove = accountUuid;
+        UserIdPassedToRemove = userId;
 
         if (ExceptionToThrowOnRemove is not null)
         {
