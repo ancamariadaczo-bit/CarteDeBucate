@@ -63,6 +63,7 @@ A feature is a change to the product. A change that alters behaviour goes throug
 4. Task breakdown: sub-items under the work item in Plane. Each one is small and complete enough to be implemented on its own.
 
 - The PRD, HLD and DTD are pages in Plane, named `[TYPE] YYYY-MM-DD Area: Change (CDB-N)`. Each starts with a status line that is either Draft or Ready.
+- Write work-item documents, including briefs, PRDs, HLDs and DTDs, in English. Quote user-facing copy in the languages supported by the feature.
 - An idea that comes before a PRD can have a `[BRIEF]` page with the same naming and status line (see Ideas below).
 - Each page follows its template, in this order of sections:
   - BRIEF: status and link to the work item. Problem or opportunity. Why it matters. What we already know. Options, with a recommendation. Open questions. Why not now, and what would trigger it. Links.
