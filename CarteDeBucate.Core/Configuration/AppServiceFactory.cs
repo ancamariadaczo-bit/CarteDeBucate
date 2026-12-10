@@ -158,21 +158,6 @@ public static class AppServiceFactory
 
     public static IRecipeLibraryService CreateRecipeLibraryService(
         IRecipeRepository recipeRepository,
-        IRecipeCacheService recipeCacheService,
-        ICurrentUserContext currentUserContext,
-        ILogger<RecipeLibraryService> logger)
-    {
-        return new RecipeLibraryService(
-            recipeRepository,
-            recipeCacheService,
-            currentUserContext,
-            null,
-            logger);
-    }
-
-    public static IRecipeLibraryService CreateRecipeLibraryService(
-        IRecipeRepository recipeRepository,
-        IRecipeCacheService? recipeCacheService,
         ICurrentUserContext currentUserContext,
         IRecipePhotoService recipePhotoService,
         ILogger<RecipeLibraryService> logger)
@@ -192,7 +177,6 @@ public static class AppServiceFactory
 
         return new RecipeLibraryService(
             recipeRepository,
-            recipeCacheService,
             currentUserContext,
             photoDeletionCoordinator,
             logger);
@@ -245,7 +229,6 @@ public static class AppServiceFactory
 
         return new RecipeLibraryService(
             recipeRepository,
-            null, // No cache for the desktop application
             currentUserContext,
             photoDeletionCoordinator,
             logger);
