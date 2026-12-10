@@ -7,7 +7,7 @@ description: Go through the comments on a pull request in Carte de bucate, judge
 
 Comments pile up on a pull request: the brief and the line comments of the automatic review (`pr-review`, full mode), and what people write. This skill turns them into decisions. The agent judges every comment, the user decides, the agent fixes what was agreed, and the pull request gets a record of what was accepted, what was rejected and why.
 
-The agent proposes and the user decides. Never change code before the user has answered the table, except for `FIX` rows in an automatic round (see below). Never approve or merge.
+The agent proposes and the user decides. Never change code before the user has answered the table, except for obvious fixes (see step 2) and `FIX` rows in an automatic round (see below). Never approve or merge.
 
 This file is the same in every repository of the project. The original is in `CarteDeBucate`; change it there first, then copy it.
 
@@ -53,6 +53,15 @@ Give each row a priority and a status.
 
 A comment from a person who reviews the pull request weighs more than taste: when a person asks for a change and it is not wrong, the status is `FIX` or `ASK`, not `SKIP`.
 
+**Obvious fixes need no question.** Fix a `FIX` row before you show the table, without asking, when all of these are true:
+
+- the fix is clearly right, and there is only one sensible way to do it;
+- it is small;
+- it stays inside the work item;
+- it changes no behaviour, look or design that a person decided.
+
+Fix it as step 4 says, and ship it with `review-and-ship`. A choice between options, a change to something a person decided, new scope, or a comment you disagree with is never obvious: it waits for the user's answer. When in doubt, ask.
+
 ### 3. Report in the chat, then stop
 
 Show one table, ordered by priority, rows numbered so the user can answer by number:
@@ -67,10 +76,10 @@ Show one table, ordered by priority, rows numbered so the user can answer by num
 ```
 
 - `What`: the comment in a few words, then who wrote it and where, in brackets.
-- `Fix implies`: what the fix would change and how big it is, or the reason for a status that is not `FIX`. One short line.
+- `Fix implies`: what the fix would change and how big it is, or the reason for a status that is not `FIX`. One short line. For an obvious fix you already made, write `Fixed, obvious` and the commit.
 - Keep every cell short. A person must be able to read the whole table in a minute. No text before the table except the pull request it is about; after it, one line with the counts per status and the question: accept as proposed, or change which rows?
 
-Then stop and wait. When there are no comments to judge, say so and stop.
+Then stop and wait. When there are no comments to judge, say so and stop. When every row was an obvious fix, do not wait: go on with steps 5 and 6.
 
 ### 4. Apply what was agreed
 
@@ -97,6 +106,7 @@ This step is mandatory, also when nothing was fixed. Post one new comment in the
 Decided by <the user's name>. Applied by <the agent>.
 ```
 
+- When the round holds obvious fixes, the last line also says `Obvious fixes decided by <the agent>.`, so the user knows they can still undo them. When every row was an obvious fix, the user decided nothing, so the last line reads only `Obvious fixes decided by <the agent>. Applied by <the agent>.`
 - `Decision` is exactly one of `Fixed`, `Rejected`, `Deferred`, or `Open` in an automatic round. `SKIP` and `NOT VALID` both end as `Rejected`, with the reason.
 - Then leave a short reply on each line thread that has a row: the decision and the commit or the reason, in one line. Do not resolve the thread; the person who wrote the comment closes it.
 - Never write a secret value into the comment.
