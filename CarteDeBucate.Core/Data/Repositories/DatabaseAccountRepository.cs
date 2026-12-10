@@ -1183,16 +1183,14 @@ public class DatabaseAccountRepository : IAccountRepository
                 PasswordSalt,
                 CreatedAt,
                 EmailVerifiedAtUtc,
-                PreferredCulture,
-                AccountUuid)
+                PreferredCulture)
             VALUES (
                 $email,
                 $passwordHash,
                 $passwordSalt,
                 $createdAt,
                 NULL,
-                $preferredCulture,
-                $accountUuid);
+                $preferredCulture);
 
             SELECT last_insert_rowid();
             """;
@@ -1201,8 +1199,6 @@ public class DatabaseAccountRepository : IAccountRepository
         command.Parameters.AddWithValue("$passwordSalt", request.PasswordSalt);
         command.Parameters.AddWithValue("$createdAt", request.CreatedAt.ToUniversalTime().ToString("O"));
         command.Parameters.AddWithValue("$preferredCulture", request.PreferredCulture ?? (object)DBNull.Value);
-
-        command.Parameters.AddWithValue("$accountUuid", Guid.NewGuid().ToString("D"));
 
         return Convert.ToInt32(command.ExecuteScalar());
     }

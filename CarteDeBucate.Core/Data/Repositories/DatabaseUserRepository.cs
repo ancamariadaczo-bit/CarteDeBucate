@@ -14,8 +14,6 @@ public class DatabaseUserRepository : IUserRepository
     {
         user.Email = EmailNormalizer.Normalize(user.Email);
 
-        Guid accountUuid = Guid.NewGuid();
-
         using var connection = new SqliteConnection(_connectionString);
         connection.Open();
 
@@ -27,9 +25,8 @@ public class DatabaseUserRepository : IUserRepository
                 PasswordSalt,
                 CreatedAt,
                 EmailVerifiedAtUtc,
-                PreferredCulture,
-                AccountUuid)
-            VALUES ($email, $hash, $salt, $createdAt, $emailVerifiedAtUtc, $preferredCulture, $accountUuid);
+                PreferredCulture)
+            VALUES ($email, $hash, $salt, $createdAt, $emailVerifiedAtUtc, $preferredCulture);
 
             SELECT last_insert_rowid();
         """;
@@ -45,11 +42,8 @@ public class DatabaseUserRepository : IUserRepository
             "$preferredCulture",
             user.PreferredCulture ?? (object)DBNull.Value);
 
-        command.Parameters.AddWithValue("$accountUuid", accountUuid.ToString("D"));
-
         long userId = (long)(command.ExecuteScalar() ?? 0);
         user.Id = (int)userId;
-        user.AccountUuid = accountUuid;
     }
 
     public User? GetByEmail(string email)
@@ -62,7 +56,7 @@ public class DatabaseUserRepository : IUserRepository
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT Id, Email, PasswordHash, PasswordSalt, CreatedAt, EmailVerifiedAtUtc, PreferredCulture,
-                   SecurityVersion, AccountUuid
+                   SecurityVersion
             FROM Users
             WHERE Email COLLATE NOCASE = $email;
         """;
@@ -82,7 +76,7 @@ public class DatabaseUserRepository : IUserRepository
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT Id, Email, PasswordHash, PasswordSalt, CreatedAt, EmailVerifiedAtUtc, PreferredCulture,
-                   SecurityVersion, AccountUuid
+                   SecurityVersion
             FROM Users
             WHERE Id = $userId;
         """;
@@ -93,7 +87,7 @@ public class DatabaseUserRepository : IUserRepository
         return ReadUser(reader);
     }
 
-    public long? GetSecurityVersion(int userId, Guid accountUuid)
+    public long? GetSecurityVersion(int userId)
     {
         using var connection = new SqliteConnection(_connectionString);
         connection.Open();
@@ -102,10 +96,9 @@ public class DatabaseUserRepository : IUserRepository
         command.CommandText = """
             SELECT SecurityVersion
             FROM Users
-            WHERE Id = $userId AND AccountUuid = $accountUuid;
+            WHERE Id = $userId;
         """;
         command.Parameters.AddWithValue("$userId", userId);
-        command.Parameters.AddWithValue("$accountUuid", accountUuid.ToString("D"));
 
         object? result = command.ExecuteScalar();
 
@@ -213,8 +206,7 @@ public class DatabaseUserRepository : IUserRepository
                 ? null
                 : DateTime.Parse(reader.GetString(5), null, DateTimeStyles.RoundtripKind),
             PreferredCulture = reader.IsDBNull(6) ? null : reader.GetString(6),
-            SecurityVersion = reader.GetInt64(7),
-            AccountUuid = Guid.ParseExact(reader.GetString(8), "D")
+            SecurityVersion = reader.GetInt64(7)
         };
     }
 }

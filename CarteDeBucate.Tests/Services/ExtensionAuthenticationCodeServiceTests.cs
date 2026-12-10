@@ -6,16 +6,14 @@ public class ExtensionAuthenticationCodeServiceTests
     private static readonly DateTimeOffset InitialTime =
         new(2026, 9, 18, 10, 0, 0, TimeSpan.Zero);
 
-    private static readonly Guid AccountUuid = Guid.NewGuid();
-
     [Fact]
     public void CreateCode_ShouldReturnNonEmptyDistinctCryptographicCodes()
     {
         TestTimeProvider timeProvider = new(InitialTime);
         ExtensionAuthenticationCodeService service = new(timeProvider);
 
-        string firstCode = service.CreateCode(1, 3, AccountUuid);
-        string secondCode = service.CreateCode(2, 4, AccountUuid);
+        string firstCode = service.CreateCode(1, 3);
+        string secondCode = service.CreateCode(2, 4);
 
         Assert.Matches("^[0-9A-F]{64}$", firstCode);
         Assert.Matches("^[0-9A-F]{64}$", secondCode);
@@ -27,7 +25,7 @@ public class ExtensionAuthenticationCodeServiceTests
     {
         TestTimeProvider timeProvider = new(InitialTime);
         ExtensionAuthenticationCodeService service = new(timeProvider);
-        string code = service.CreateCode(42, 3, AccountUuid);
+        string code = service.CreateCode(42, 3);
 
         ExtensionAuthenticationCodeData? result = service.ConsumeCode(code);
 
@@ -42,7 +40,7 @@ public class ExtensionAuthenticationCodeServiceTests
     {
         TestTimeProvider timeProvider = new(InitialTime);
         ExtensionAuthenticationCodeService service = new(timeProvider);
-        string code = service.CreateCode(42, 1, AccountUuid);
+        string code = service.CreateCode(42, 1);
 
         ExtensionAuthenticationCodeData? firstResult = service.ConsumeCode(code);
         ExtensionAuthenticationCodeData? secondResult = service.ConsumeCode(code);
@@ -68,7 +66,7 @@ public class ExtensionAuthenticationCodeServiceTests
     {
         TestTimeProvider timeProvider = new(InitialTime);
         ExtensionAuthenticationCodeService service = new(timeProvider);
-        string code = service.CreateCode(42, 1, AccountUuid);
+        string code = service.CreateCode(42, 1);
         timeProvider.Advance(TimeSpan.FromMinutes(2));
 
         ExtensionAuthenticationCodeData? result = service.ConsumeCode(code);
@@ -81,10 +79,10 @@ public class ExtensionAuthenticationCodeServiceTests
     {
         TestTimeProvider timeProvider = new(InitialTime);
         ExtensionAuthenticationCodeService service = new(timeProvider);
-        string existingCode = service.CreateCode(1, 1, AccountUuid);
+        string existingCode = service.CreateCode(1, 1);
         timeProvider.Advance(TimeSpan.FromMinutes(1));
 
-        service.CreateCode(2, 1, AccountUuid);
+        service.CreateCode(2, 1);
         ExtensionAuthenticationCodeData? result =
             service.ConsumeCode(existingCode);
 
@@ -97,13 +95,13 @@ public class ExtensionAuthenticationCodeServiceTests
     {
         TestTimeProvider timeProvider = new(InitialTime);
         ExtensionAuthenticationCodeService service = new(timeProvider);
-        string expiredCode = service.CreateCode(1, 1, AccountUuid);
+        string expiredCode = service.CreateCode(1, 1);
         ConcurrentDictionary<string, ExtensionAuthenticationCodeData> storedCodes =
             GetStoredCodes(service);
         Assert.Contains(expiredCode, storedCodes.Keys);
         timeProvider.Advance(TimeSpan.FromMinutes(2));
 
-        string newCode = service.CreateCode(2, 1, AccountUuid);
+        string newCode = service.CreateCode(2, 1);
 
         Assert.DoesNotContain(expiredCode, storedCodes.Keys);
         Assert.Contains(newCode, storedCodes.Keys);
