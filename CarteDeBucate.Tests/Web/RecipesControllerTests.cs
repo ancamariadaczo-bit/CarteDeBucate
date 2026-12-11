@@ -204,13 +204,13 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Details_WhenRecipeDoesNotExist_ShouldReturnFriendlyNotFoundView()
+    public void Details_WhenRecipeDoesNotExist_ShouldReturnFriendlyNotFoundView()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService();
         FakeRecipePhotoService photoService = new FakeRecipePhotoService();
         RecipesController controller = CreateController(recipeService, photoService);
 
-        IActionResult result = await controller.Details(17);
+        IActionResult result = controller.Details(17);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         Assert.Equal("NotFound", viewResult.ViewName);
@@ -221,7 +221,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Details_WithPageNumber_ShouldExposePageNumberToView()
+    public void Details_WithPageNumber_ShouldExposePageNumberToView()
     {
         Recipe recipe = new Recipe { Id = 17, Name = "Recipe" };
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
@@ -231,7 +231,7 @@ public class RecipesControllerTests
         FakeRecipePhotoService photoService = new FakeRecipePhotoService();
         RecipesController controller = CreateController(recipeService, photoService);
 
-        IActionResult result = await controller.Details(17, pageNumber: 3, searchText: "supa");
+        IActionResult result = controller.Details(17, pageNumber: 3, searchText: "supa");
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         RecipeDetailsViewModel model =
@@ -245,7 +245,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Details_WhenPhotosExist_ShouldPreserveServiceOrder()
+    public void Details_WhenPhotosExist_ShouldPreserveServiceOrder()
     {
         Recipe recipe = new Recipe { Id = 17, Name = "Recipe" };
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
@@ -275,7 +275,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService, photoService);
 
-        IActionResult result = await controller.Details(17);
+        IActionResult result = controller.Details(17);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         RecipeDetailsViewModel model =
@@ -287,7 +287,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Details_WhenPhotosCannotBeLoaded_ShouldShowRecipeWithoutPhotos()
+    public void Details_WhenPhotosCannotBeLoaded_ShouldShowRecipeWithoutPhotos()
     {
         Recipe recipe = new Recipe { Id = 17, Name = "Recipe" };
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
@@ -302,7 +302,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService, photoService);
 
-        IActionResult result = await controller.Details(17);
+        IActionResult result = controller.Details(17);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         RecipeDetailsViewModel model =
@@ -314,7 +314,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Print_WhenRecipeExists_ShouldReturnRecipe()
+    public void Print_WhenRecipeExists_ShouldReturnRecipe()
     {
         Recipe recipe = new Recipe { Id = 18, Name = "Recipe" };
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
@@ -323,7 +323,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.Print(18);
+        IActionResult result = controller.Print(18);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         RecipePrintViewModel model =
@@ -335,7 +335,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Print_WhenPhotosExist_ShouldUseFirstPhotoReturnedByService()
+    public void Print_WhenPhotosExist_ShouldUseFirstPhotoReturnedByService()
     {
         Recipe recipe = new Recipe { Id = 18, Name = "Recipe" };
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
@@ -353,7 +353,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService, photoService);
 
-        IActionResult result = await controller.Print(18);
+        IActionResult result = controller.Print(18);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         RecipePrintViewModel model =
@@ -362,12 +362,12 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Print_WhenRecipeDoesNotExist_ShouldReturnFriendlyNotFoundView()
+    public void Print_WhenRecipeDoesNotExist_ShouldReturnFriendlyNotFoundView()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService();
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.Print(19);
+        IActionResult result = controller.Print(19);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         Assert.Equal("NotFound", viewResult.ViewName);
@@ -377,12 +377,12 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Edit_WhenRecipeDoesNotExist_ShouldReturnFriendlyNotFoundView()
+    public void Edit_WhenRecipeDoesNotExist_ShouldReturnFriendlyNotFoundView()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService();
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.Edit(18);
+        IActionResult result = controller.Edit(18);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         Assert.Equal("NotFound", viewResult.ViewName);
@@ -390,12 +390,12 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Delete_WhenRecipeDoesNotExist_ShouldReturnFriendlyNotFoundView()
+    public void Delete_WhenRecipeDoesNotExist_ShouldReturnFriendlyNotFoundView()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService();
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.Delete(19);
+        IActionResult result = controller.Delete(19);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         Assert.Equal("NotFound", viewResult.ViewName);
@@ -403,7 +403,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Delete_WhenOpenedFromIndex_ShouldCancelBackToIndex()
+    public void Delete_WhenOpenedFromIndex_ShouldCancelBackToIndex()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -411,7 +411,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.Delete(17, "Index");
+        IActionResult result = controller.Delete(17, "Index");
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         Assert.IsType<Recipe>(viewResult.Model);
@@ -421,7 +421,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Delete_WhenOpenedWithoutReturnToIndex_ShouldCancelBackToDetails()
+    public void Delete_WhenOpenedWithoutReturnToIndex_ShouldCancelBackToDetails()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -429,7 +429,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.Delete(17);
+        IActionResult result = controller.Delete(17);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         Assert.IsType<Recipe>(viewResult.Model);
@@ -439,7 +439,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Delete_WithPageNumber_ShouldExposePageNumberToView()
+    public void Delete_WithPageNumber_ShouldExposePageNumberToView()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -447,7 +447,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.Delete(17, pageNumber: 3);
+        IActionResult result = controller.Delete(17, pageNumber: 3);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         Assert.IsType<Recipe>(viewResult.Model);
@@ -455,7 +455,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Delete_WhenOpenedFromIndexWithPageNumber_ShouldKeepIndexAndPageNumber()
+    public void Delete_WhenOpenedFromIndexWithPageNumber_ShouldKeepIndexAndPageNumber()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -463,7 +463,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.Delete(
+        IActionResult result = controller.Delete(
             17,
             returnTo: "Index",
             pageNumber: 3,
@@ -479,7 +479,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Edit_WhenOpenedFromIndex_ShouldCancelBackToIndex()
+    public void Edit_WhenOpenedFromIndex_ShouldCancelBackToIndex()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -487,7 +487,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.Edit(17, "Index");
+        IActionResult result = controller.Edit(17, "Index");
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         Assert.IsType<RecipeFormViewModel>(viewResult.Model);
@@ -497,7 +497,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Edit_WithPageNumber_ShouldExposePageNumberToView()
+    public void Edit_WithPageNumber_ShouldExposePageNumberToView()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -505,7 +505,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.Edit(17, pageNumber: 3, searchText: "supa");
+        IActionResult result = controller.Edit(17, pageNumber: 3, searchText: "supa");
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         Assert.IsType<RecipeFormViewModel>(viewResult.Model);
@@ -514,7 +514,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task Edit_WhenOpenedWithoutReturnToIndex_ShouldCancelBackToDetails()
+    public void Edit_WhenOpenedWithoutReturnToIndex_ShouldCancelBackToDetails()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -522,7 +522,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.Edit(17);
+        IActionResult result = controller.Edit(17);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         Assert.IsType<RecipeFormViewModel>(viewResult.Model);
@@ -767,7 +767,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task EditPost_WhenUpdateSucceeds_ShouldKeepModelId()
+    public void EditPost_WhenUpdateSucceeds_ShouldKeepModelId()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -777,7 +777,7 @@ public class RecipesControllerTests
         RecipeFormViewModel model = CreateValidModel();
         model.Id = 23;
 
-        IActionResult result = await controller.Edit(23, model);
+        IActionResult result = controller.Edit(23, model);
 
         RedirectToActionResult redirectResult =
             Assert.IsType<RedirectToActionResult>(result);
@@ -789,7 +789,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task EditPost_ShouldNotProcessPendingImportedImageState()
+    public void EditPost_ShouldNotProcessPendingImportedImageState()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -805,7 +805,7 @@ public class RecipesControllerTests
         model.ImportedImageUrl = "https://example.com/imported-photo.jpg";
         model.IsImportReview = true;
 
-        IActionResult result = await controller.Edit(23, model);
+        IActionResult result = controller.Edit(23, model);
 
         Assert.IsType<RedirectToActionResult>(result);
         Assert.True(recipeService.UpdateRecipeWasCalled);
@@ -813,7 +813,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task EditPost_WhenUpdateSucceeds_ShouldRedirectToDetailsWithPageNumber()
+    public void EditPost_WhenUpdateSucceeds_ShouldRedirectToDetailsWithPageNumber()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -824,7 +824,7 @@ public class RecipesControllerTests
         RecipeFormViewModel model = CreateValidModel();
         model.Id = 23;
 
-        IActionResult result = await controller.Edit(23, model, pageNumber: 3, searchText: "supa");
+        IActionResult result = controller.Edit(23, model, pageNumber: 3, searchText: "supa");
 
         RedirectToActionResult redirectResult =
             Assert.IsType<RedirectToActionResult>(result);
@@ -835,7 +835,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task EditPost_WhenOpenedFromIndexAndUpdateSucceeds_ShouldRedirectToIndexWithPageNumber()
+    public void EditPost_WhenOpenedFromIndexAndUpdateSucceeds_ShouldRedirectToIndexWithPageNumber()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -845,7 +845,7 @@ public class RecipesControllerTests
         RecipeFormViewModel model = CreateValidModel();
         model.Id = 23;
 
-        IActionResult result = await controller.Edit(
+        IActionResult result = controller.Edit(
             23,
             model,
             returnTo: "Index",
@@ -860,7 +860,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task DeletePost_WhenDeleteSucceeds_ShouldRedirectToIndex()
+    public void DeletePost_WhenDeleteSucceeds_ShouldRedirectToIndex()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -868,7 +868,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.DeleteConfirmed(31);
+        IActionResult result = controller.DeleteConfirmed(31);
 
         RedirectToActionResult redirectResult =
             Assert.IsType<RedirectToActionResult>(result);
@@ -879,7 +879,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task DeletePost_WhenOpenedFromIndex_ShouldRedirectToIndexWithPageNumber()
+    public void DeletePost_WhenOpenedFromIndex_ShouldRedirectToIndexWithPageNumber()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -887,7 +887,7 @@ public class RecipesControllerTests
         };
         RecipesController controller = CreateController(recipeService);
 
-        IActionResult result = await controller.DeleteConfirmed(
+        IActionResult result = controller.DeleteConfirmed(
             31,
             returnTo: "Index",
             pageNumber: 3,
@@ -901,7 +901,7 @@ public class RecipesControllerTests
     }
 
     [Fact]
-    public async Task EditPost_WhenUpdateFails_ShouldNotSetSuccessMessage()
+    public void EditPost_WhenUpdateFails_ShouldNotSetSuccessMessage()
     {
         FakeRecipeLibraryService recipeService = new FakeRecipeLibraryService
         {
@@ -911,7 +911,7 @@ public class RecipesControllerTests
         RecipeFormViewModel model = CreateValidModel();
         model.Id = 23;
 
-        IActionResult result = await controller.Edit(23, model);
+        IActionResult result = controller.Edit(23, model);
 
         ViewResult viewResult = Assert.IsType<ViewResult>(result);
         Assert.Same(model, viewResult.Model);

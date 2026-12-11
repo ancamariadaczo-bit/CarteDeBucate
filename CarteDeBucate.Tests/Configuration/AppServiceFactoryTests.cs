@@ -391,39 +391,6 @@ public class AppServiceFactoryTests
     }
 
     [Fact]
-    public void CreateRecipeLibraryService_WithCache_ShouldUseProvidedDependencies()
-    {
-        FakeRecipeRepository repository = new();
-        StubRecipeCacheService recipeCacheService = new();
-        CurrentUserContext currentUserContext = new();
-        ILogger<RecipeLibraryService> logger =
-            NullLogger<RecipeLibraryService>.Instance;
-
-        IRecipeLibraryService service =
-            AppServiceFactory.CreateRecipeLibraryService(
-                repository,
-                recipeCacheService,
-                currentUserContext,
-                logger);
-
-        RecipeLibraryService concreteService =
-            Assert.IsType<RecipeLibraryService>(service);
-        Assert.Same(
-            recipeCacheService,
-            GetPrivateField<IRecipeCacheService>(
-                concreteService,
-                "_recipeCacheService"));
-        Assert.Same(
-            logger,
-            GetPrivateField<ILogger<RecipeLibraryService>>(
-                concreteService,
-                "_logger"));
-        Assert.Null(GetPrivateFieldValue(
-            concreteService,
-            "_photoDeletionCoordinator"));
-    }
-
-    [Fact]
     public void CreateDatabaseRecipeLibraryService_ShouldUsePhotoDeletionCoordinator()
     {
         string databaseDirectoryPath = Path.Combine(
@@ -480,60 +447,7 @@ public class AppServiceFactoryTests
     }
 
     [Fact]
-    public void CreateRecipeLibraryService_WithPhotoService_ShouldKeepCacheAndCoordinator()
-    {
-        string rootPath = Path.Combine(
-            Path.GetTempPath(),
-            $"service-factory-tests-{Guid.NewGuid():N}");
-        string databasePath = Path.Combine(rootPath, "recipes.db");
-        string photosPath = Path.Combine(rootPath, "recipe-photos");
-        FakeRecipeRepository repository = new();
-        StubRecipeCacheService cache = new();
-        CurrentUserContext currentUserContext = new();
-        RecordingLoggerFactory loggerFactory = new();
-
-        try
-        {
-            IRecipePhotoService photoService =
-                AppServiceFactory.CreateDatabaseRecipePhotoService(
-                    databasePath,
-                    photosPath,
-                    repository,
-                    currentUserContext,
-                    loggerFactory);
-
-            IRecipeLibraryService service =
-                AppServiceFactory.CreateRecipeLibraryService(
-                    repository,
-                    cache,
-                    currentUserContext,
-                    photoService,
-                    NullLogger<RecipeLibraryService>.Instance);
-
-            RecipeLibraryService concreteService =
-                Assert.IsType<RecipeLibraryService>(service);
-            Assert.Same(
-                cache,
-                GetPrivateField<IRecipeCacheService>(
-                    concreteService,
-                    "_recipeCacheService"));
-            Assert.Same(
-                photoService,
-                GetPrivateField<IRecipePhotoDeletionCoordinator>(
-                    concreteService,
-                    "_photoDeletionCoordinator"));
-        }
-        finally
-        {
-            if (Directory.Exists(rootPath))
-            {
-                Directory.Delete(rootPath, recursive: true);
-            }
-        }
-    }
-
-    [Fact]
-    public void CreateRecipeLibraryService_WithPhotoServiceAndNoCache_ShouldKeepCoordinator()
+    public void CreateRecipeLibraryService_WithPhotoService_ShouldKeepCoordinator()
     {
         string rootPath = Path.Combine(
             Path.GetTempPath(),
@@ -557,16 +471,12 @@ public class AppServiceFactoryTests
             IRecipeLibraryService service =
                 AppServiceFactory.CreateRecipeLibraryService(
                     repository,
-                    null,
                     currentUserContext,
                     photoService,
                     NullLogger<RecipeLibraryService>.Instance);
 
             RecipeLibraryService concreteService =
                 Assert.IsType<RecipeLibraryService>(service);
-            Assert.Null(GetPrivateFieldValue(
-                concreteService,
-                "_recipeCacheService"));
             Assert.Same(
                 photoService,
                 GetPrivateField<IRecipePhotoDeletionCoordinator>(
@@ -662,33 +572,6 @@ public class AppServiceFactoryTests
 
         public void Dispose()
         {
-        }
-    }
-
-    private sealed class StubRecipeCacheService : IRecipeCacheService
-    {
-        public Task<Recipe?> GetAsync(
-            int recipeId,
-            int userId,
-            CancellationToken cancellationToken = default)
-        {
-            return Task.FromResult<Recipe?>(null);
-        }
-
-        public Task SetAsync(
-            Recipe recipe,
-            int userId,
-            CancellationToken cancellationToken = default)
-        {
-            return Task.CompletedTask;
-        }
-
-        public Task RemoveAsync(
-            int recipeId,
-            int userId,
-            CancellationToken cancellationToken = default)
-        {
-            return Task.CompletedTask;
         }
     }
 

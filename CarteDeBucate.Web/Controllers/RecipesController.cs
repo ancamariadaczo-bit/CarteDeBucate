@@ -92,12 +92,12 @@ public class RecipesController : Controller
         });
     }
 
-    public async Task<IActionResult> Details(
+    public IActionResult Details(
         int id,
         int pageNumber = 1,
         string? searchText = null)
     {
-        Recipe? recipe = await _recipeLibraryService.GetRecipeByIdAsync(id);
+        Recipe? recipe = _recipeLibraryService.GetRecipeById(id);
 
         if (recipe == null)
         {
@@ -117,9 +117,9 @@ public class RecipesController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Print(int id)
+    public IActionResult Print(int id)
     {
-        Recipe? recipe = await _recipeLibraryService.GetRecipeByIdAsync(id);
+        Recipe? recipe = _recipeLibraryService.GetRecipeById(id);
 
         if (recipe == null)
         {
@@ -207,13 +207,13 @@ public class RecipesController : Controller
             new { id = result.Recipe.Id });
     }
 
-    public async Task<IActionResult> Edit(
+    public IActionResult Edit(
         int id,
         string? returnTo = null,
         int pageNumber = 1,
         string? searchText = null)
     {
-        Recipe? recipe = await _recipeLibraryService.GetRecipeByIdAsync(id);
+        Recipe? recipe = _recipeLibraryService.GetRecipeById(id);
 
         if (recipe == null)
         {
@@ -232,7 +232,7 @@ public class RecipesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(
+    public IActionResult Edit(
         int id,
         RecipeFormViewModel model,
         string? returnTo = null,
@@ -254,7 +254,7 @@ public class RecipesController : Controller
             return View(model);
         }
 
-        RecipeSaveResult result = await _recipeLibraryService.UpdateRecipeAsync(model.ToRecipe());
+        RecipeSaveResult result = _recipeLibraryService.UpdateRecipe(model.ToRecipe());
 
         if (!result.IsSuccess)
         {
@@ -363,13 +363,13 @@ public class RecipesController : Controller
             searchText);
     }
 
-    public async Task<IActionResult> Delete(
+    public IActionResult Delete(
         int id,
         string? returnTo = null,
         int pageNumber = 1,
         string? searchText = null)
     {
-        Recipe? recipe = await _recipeLibraryService.GetRecipeByIdAsync(id);
+        Recipe? recipe = _recipeLibraryService.GetRecipeById(id);
 
         if (recipe == null)
         {
@@ -385,17 +385,17 @@ public class RecipesController : Controller
 
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteConfirmed(
+    public IActionResult DeleteConfirmed(
         int id,
         string? returnTo = null,
         int pageNumber = 1,
         string? searchText = null)
     {
-        RecipeSaveResult result = await _recipeLibraryService.DeleteRecipeAsync(id);
+        RecipeSaveResult result = _recipeLibraryService.DeleteRecipe(id);
 
         if (!result.IsSuccess)
         {
-            Recipe? recipe = await _recipeLibraryService.GetRecipeByIdAsync(id);
+            Recipe? recipe = _recipeLibraryService.GetRecipeById(id);
 
             if (recipe == null)
             {

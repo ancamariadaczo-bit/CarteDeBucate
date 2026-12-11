@@ -30,17 +30,6 @@ public class AuthenticationPipelineTests
     }
 
     [Fact]
-    public void Services_WithoutRedisConnectionString_ShouldNotRegisterRecipeCache()
-    {
-        using IServiceScope scope = _factory.Services.CreateScope();
-
-        IRecipeCacheService? recipeCacheService =
-            scope.ServiceProvider.GetService<IRecipeCacheService>();
-
-        Assert.Null(recipeCacheService);
-    }
-
-    [Fact]
     public void Services_InTestingEnvironment_ShouldUseNonDeliveringEmailSender()
     {
         IEmailSender emailSender =
@@ -64,19 +53,6 @@ public class AuthenticationPipelineTests
             CookieAuthenticationDefaults.AuthenticationScheme);
 
         Assert.Equal("CarteDeBucate.Auth.v2", options.Cookie.Name);
-    }
-
-    [Fact]
-    public void Services_WithRedisConnectionString_ShouldRegisterRecipeCache()
-    {
-        using AuthenticationApiWebApplicationFactory factory =
-            new("localhost:6379");
-        using IServiceScope scope = factory.Services.CreateScope();
-
-        IRecipeCacheService recipeCacheService =
-            scope.ServiceProvider.GetRequiredService<IRecipeCacheService>();
-
-        Assert.IsType<RedisRecipeCacheService>(recipeCacheService);
     }
 
     [Fact]
@@ -1195,36 +1171,28 @@ public sealed class AuthenticationApiWebApplicationFactory
     private const string TestJwtAudience = "RecipeClipper.IntegrationTests";
 
     private readonly string _temporaryDirectory;
-    private readonly string _redisConnectionString;
     private readonly IEmailSender? _emailSenderOverride;
     private readonly bool _throwOnPasswordUpdate;
 
     public AuthenticationApiWebApplicationFactory()
-        : this(string.Empty, null, throwOnPasswordUpdate: false)
-    {
-    }
-
-    internal AuthenticationApiWebApplicationFactory(string redisConnectionString)
-        : this(redisConnectionString, null, throwOnPasswordUpdate: false)
+        : this(null, throwOnPasswordUpdate: false)
     {
     }
 
     internal AuthenticationApiWebApplicationFactory(IEmailSender emailSender)
-        : this(string.Empty, emailSender, throwOnPasswordUpdate: false)
+        : this(emailSender, throwOnPasswordUpdate: false)
     {
     }
 
     internal AuthenticationApiWebApplicationFactory(bool throwOnPasswordUpdate)
-        : this(string.Empty, null, throwOnPasswordUpdate)
+        : this(null, throwOnPasswordUpdate)
     {
     }
 
     private AuthenticationApiWebApplicationFactory(
-        string redisConnectionString,
         IEmailSender? emailSenderOverride,
         bool throwOnPasswordUpdate)
     {
-        _redisConnectionString = redisConnectionString;
         _emailSenderOverride = emailSenderOverride;
         _throwOnPasswordUpdate = throwOnPasswordUpdate;
         _temporaryDirectory = Path.Combine(
@@ -1387,7 +1355,6 @@ public sealed class AuthenticationApiWebApplicationFactory
             ["Jwt:Issuer"] = TestJwtIssuer,
             ["Jwt:Audience"] = TestJwtAudience,
             ["Jwt:ExpirationMinutes"] = "30",
-            ["ConnectionStrings:Redis"] = _redisConnectionString,
             ["Cors:AllowedOrigins:0"] = AllowedExtensionOrigin,
             ["ChromeExtension:AuthenticationRedirectUrl"] =
                 "https://integration-test-extension-id.chromiumapp.org/authentication-callback"
@@ -1580,20 +1547,6 @@ public sealed class PipelineRecipeLibraryService : IRecipeLibraryService
     }
 
     public RecipeSaveResult DeleteRecipe(int recipeId)
-    {
-        throw new NotSupportedException();
-    }
-
-    public Task<Recipe?> GetRecipeByIdAsync(int recipeId)
-    {
-        throw new NotSupportedException();
-    }
-
-    public Task<RecipeSaveResult> UpdateRecipeAsync(Recipe recipe)
-    {
-        throw new NotSupportedException();
-    }
-    public Task<RecipeSaveResult> DeleteRecipeAsync(int recipeId)
     {
         throw new NotSupportedException();
     }

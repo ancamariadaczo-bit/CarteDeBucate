@@ -190,26 +190,10 @@ builder.Services.AddScoped<IRecipePhotoService>(serviceProvider =>
         loggerFactory);
 });
 
-string? redisConnectionString =
-    builder.Configuration.GetConnectionString("Redis");
-bool isRedisCacheEnabled = !string.IsNullOrWhiteSpace(redisConnectionString);
-
-if (isRedisCacheEnabled)
-{
-    builder.Services.AddStackExchangeRedisCache(options =>
-    {
-        options.Configuration = redisConnectionString;
-        options.InstanceName = "CarteDeBucate:";
-    });
-    builder.Services.AddScoped<IRecipeCacheService, RedisRecipeCacheService>();
-}
-
 builder.Services.AddScoped<IRecipeLibraryService>(serviceProvider =>
 {
     IRecipeRepository recipeRepository =
         serviceProvider.GetRequiredService<IRecipeRepository>();
-    IRecipeCacheService? recipeCacheService =
-        serviceProvider.GetService<IRecipeCacheService>();
     ICurrentUserContext currentUserContext =
         serviceProvider.GetRequiredService<ICurrentUserContext>();
     ILogger<RecipeLibraryService> logger =
@@ -219,7 +203,6 @@ builder.Services.AddScoped<IRecipeLibraryService>(serviceProvider =>
 
     return AppServiceFactory.CreateRecipeLibraryService(
         recipeRepository,
-        recipeCacheService,
         currentUserContext,
         recipePhotoService,
         logger);
@@ -291,9 +274,6 @@ RequestLocalizationOptions localizationOptions =
 app.Logger.LogInformation(
     "Application starting in {EnvironmentName} environment",
     app.Environment.EnvironmentName);
-app.Logger.LogInformation(
-    "Redis recipe cache is {RedisCacheStatus}",
-    isRedisCacheEnabled ? "enabled" : "disabled");
 
 try
 {
