@@ -140,7 +140,7 @@ public class DatabaseUserRepositoryTests
     }
 
     [Fact]
-    public void UpdatePassword_WithMatchingCredentials_ShouldReplaceTheHashAndSalt()
+    public void UpdatePassword_WithMatchingCredentials_ShouldReplaceTheHashAndSaltAndAdvanceTheSecurityVersion()
     {
         WithRepository(repository =>
         {
@@ -153,28 +153,29 @@ public class DatabaseUserRepositoryTests
                 "replacement-hash",
                 "replacement-salt");
 
-            bool wasUpdated = repository.UpdatePassword(update);
+            long? securityVersion = repository.UpdatePassword(update);
             User? persistedUser = repository.GetById(user.Id);
 
-            Assert.True(wasUpdated);
+            Assert.Equal(2L, securityVersion);
             Assert.Equal("replacement-hash", persistedUser?.PasswordHash);
             Assert.Equal("replacement-salt", persistedUser?.PasswordSalt);
+            Assert.Equal(securityVersion, persistedUser?.SecurityVersion);
         });
     }
 
     [Fact]
-    public void UpdatePassword_WhenUserDoesNotExist_ShouldReturnFalse()
+    public void UpdatePassword_WhenUserDoesNotExist_ShouldReturnNull()
     {
         WithRepository(repository =>
         {
-            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+            long? securityVersion = repository.UpdatePassword(new UserPasswordUpdate(
                 999,
                 "expected-hash",
                 "expected-salt",
                 "replacement-hash",
                 "replacement-salt"));
 
-            Assert.False(wasUpdated);
+            Assert.Null(securityVersion);
         });
     }
 
@@ -186,7 +187,7 @@ public class DatabaseUserRepositoryTests
             User user = CreateUser("anca@example.com");
             repository.Add(user);
 
-            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+            long? securityVersion = repository.UpdatePassword(new UserPasswordUpdate(
                 user.Id,
                 "stale-hash",
                 user.PasswordSalt,
@@ -194,7 +195,7 @@ public class DatabaseUserRepositoryTests
                 "replacement-salt"));
             User? persistedUser = repository.GetById(user.Id);
 
-            Assert.False(wasUpdated);
+            Assert.Null(securityVersion);
             Assert.Equal("hash", persistedUser?.PasswordHash);
             Assert.Equal("salt", persistedUser?.PasswordSalt);
         });
@@ -210,7 +211,7 @@ public class DatabaseUserRepositoryTests
             repository.Add(target);
             repository.Add(otherUser);
 
-            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+            long? securityVersion = repository.UpdatePassword(new UserPasswordUpdate(
                 target.Id,
                 target.PasswordHash,
                 target.PasswordSalt,
@@ -218,7 +219,7 @@ public class DatabaseUserRepositoryTests
                 "replacement-salt"));
             User? persistedOtherUser = repository.GetById(otherUser.Id);
 
-            Assert.True(wasUpdated);
+            Assert.Equal(2L, securityVersion);
             Assert.Equal("hash", persistedOtherUser?.PasswordHash);
             Assert.Equal("salt", persistedOtherUser?.PasswordSalt);
         });
@@ -260,14 +261,14 @@ public class DatabaseUserRepositoryTests
             repository.Add(user);
             DatabaseUserRepository competingRepository = new DatabaseUserRepository(databasePath);
 
-            Task<bool> firstUpdate = Task.Run(() => repository.UpdatePassword(
+            Task<long?> firstUpdate = Task.Run(() => repository.UpdatePassword(
                 new UserPasswordUpdate(
                     user.Id,
                     oldHash,
                     oldSalt,
                     firstHash,
                     firstSalt)));
-            Task<bool> secondUpdate = Task.Run(() => competingRepository.UpdatePassword(
+            Task<long?> secondUpdate = Task.Run(() => competingRepository.UpdatePassword(
                 new UserPasswordUpdate(
                     user.Id,
                     oldHash,
@@ -275,12 +276,13 @@ public class DatabaseUserRepositoryTests
                     secondHash,
                     secondSalt)));
 
-            bool[] results = await Task.WhenAll(firstUpdate, secondUpdate);
+            long?[] results = await Task.WhenAll(firstUpdate, secondUpdate);
             User persistedUser = Assert.IsType<User>(repository.GetById(user.Id));
-            string winningPassword = results[0] ? "first-password" : "second-password";
-            string losingPassword = results[0] ? "second-password" : "first-password";
+            string winningPassword = results[0].HasValue ? "first-password" : "second-password";
+            string losingPassword = results[0].HasValue ? "second-password" : "first-password";
 
-            Assert.Equal(1, results.Count(result => result));
+            Assert.Equal(2L, Assert.Single(results, result => result.HasValue));
+            Assert.Equal(2L, persistedUser.SecurityVersion);
             Assert.True(hasher.VerifyPassword(
                 winningPassword,
                 persistedUser.PasswordHash,
@@ -317,14 +319,14 @@ public class DatabaseUserRepositoryTests
             InsertActiveToken(databasePath, user.Id, EmailTokenPurpose.PasswordReset, 1);
             InsertActiveToken(databasePath, user.Id, EmailTokenPurpose.EmailChangeVerification, 2);
 
-            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+            long? securityVersion = repository.UpdatePassword(new UserPasswordUpdate(
                 user.Id,
                 user.PasswordHash,
                 user.PasswordSalt,
                 "replacement-hash",
                 "replacement-salt"));
 
-            Assert.True(wasUpdated);
+            Assert.Equal(2L, securityVersion);
             Assert.True(IsTokenRevoked(databasePath, 1));
             Assert.False(IsTokenRevoked(databasePath, 2));
         });
@@ -339,14 +341,50 @@ public class DatabaseUserRepositoryTests
             repository.Add(user);
             InsertActiveToken(databasePath, user.Id, EmailTokenPurpose.PasswordReset, 1);
 
-            bool wasUpdated = repository.UpdatePassword(new UserPasswordUpdate(
+            long? securityVersion = repository.UpdatePassword(new UserPasswordUpdate(
                 user.Id,
                 "stale-hash",
                 user.PasswordSalt,
                 "replacement-hash",
                 "replacement-salt"));
 
-            Assert.False(wasUpdated);
+            Assert.Null(securityVersion);
+            Assert.False(IsTokenRevoked(databasePath, 1));
+        });
+    }
+
+    [Fact]
+    public void UpdatePassword_WhenResetLinkRevocationFails_ShouldRollBackCredentialsAndSecurityVersion()
+    {
+        WithRepository((repository, databasePath) =>
+        {
+            User user = CreateUser("anca@example.com");
+            repository.Add(user);
+            InsertActiveToken(databasePath, user.Id, EmailTokenPurpose.PasswordReset, 1);
+
+            using SqliteConnection connection = new SqliteConnection($"Data Source={databasePath}");
+            connection.Open();
+            using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TRIGGER RejectResetLinkRevocation
+                BEFORE UPDATE OF RevokedAtUtc ON UserEmailTokens
+                BEGIN
+                    SELECT RAISE(ABORT, 'Simulated reset link revocation failure');
+                END;
+                """;
+            command.ExecuteNonQuery();
+
+            Assert.Throws<SqliteException>(() => repository.UpdatePassword(new UserPasswordUpdate(
+                user.Id,
+                user.PasswordHash,
+                user.PasswordSalt,
+                "replacement-hash",
+                "replacement-salt")));
+
+            User persistedUser = Assert.IsType<User>(repository.GetById(user.Id));
+            Assert.Equal(user.PasswordHash, persistedUser.PasswordHash);
+            Assert.Equal(user.PasswordSalt, persistedUser.PasswordSalt);
+            Assert.Equal(user.SecurityVersion, persistedUser.SecurityVersion);
             Assert.False(IsTokenRevoked(databasePath, 1));
         });
     }

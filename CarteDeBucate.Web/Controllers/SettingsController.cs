@@ -10,6 +10,7 @@ using System.Globalization;
 using System.Security.Claims;
 using CarteDeBucate.Web.Models;
 using CarteDeBucate.Web.Resources;
+using CarteDeBucate.Web.Services.Authentication;
 
 namespace CarteDeBucate.Web.Controllers;
 
@@ -164,11 +165,15 @@ public class SettingsController : Controller
         switch (result.Code)
         {
             case AccountPasswordChangeResultCode.Success:
-                TempData["SuccessMessage"] = SharedMessages.PasswordChangeSuccess;
-                return RedirectToAction(nameof(Index));
             case AccountPasswordChangeResultCode.SuccessNotificationFailed:
+                long securityVersion = result.SecurityVersion
+                    ?? throw new InvalidOperationException("Password change did not return a security version.");
+                await HttpContext.SignInUserAsync(user.Id, user.Email, securityVersion);
                 TempData["SuccessMessage"] = SharedMessages.PasswordChangeSuccess;
-                TempData["WarningMessage"] = SharedMessages.PasswordChangeNotificationWarning;
+                if (result.Code == AccountPasswordChangeResultCode.SuccessNotificationFailed)
+                {
+                    TempData["WarningMessage"] = SharedMessages.PasswordChangeNotificationWarning;
+                }
                 return RedirectToAction(nameof(Index));
             case AccountPasswordChangeResultCode.CurrentPasswordRequired:
                 ModelState.AddModelError(

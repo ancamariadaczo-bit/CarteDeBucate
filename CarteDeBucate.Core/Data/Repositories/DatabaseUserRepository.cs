@@ -121,7 +121,7 @@ public class DatabaseUserRepository : IUserRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    public bool UpdatePassword(UserPasswordUpdate update)
+    public long? UpdatePassword(UserPasswordUpdate update)
     {
         ArgumentNullException.ThrowIfNull(update);
 
@@ -135,10 +135,12 @@ public class DatabaseUserRepository : IUserRepository
         command.CommandText = """
             UPDATE Users
             SET PasswordHash = $passwordHash,
-                PasswordSalt = $passwordSalt
+                PasswordSalt = $passwordSalt,
+                SecurityVersion = SecurityVersion + 1
             WHERE Id = $userId
               AND PasswordHash = $expectedPasswordHash
-              AND PasswordSalt = $expectedPasswordSalt;
+              AND PasswordSalt = $expectedPasswordSalt
+            RETURNING SecurityVersion;
         """;
         command.Parameters.AddWithValue("$userId", update.UserId);
         command.Parameters.AddWithValue("$expectedPasswordHash", update.ExpectedPasswordHash);
@@ -146,10 +148,10 @@ public class DatabaseUserRepository : IUserRepository
         command.Parameters.AddWithValue("$passwordHash", update.ReplacementPasswordHash);
         command.Parameters.AddWithValue("$passwordSalt", update.ReplacementPasswordSalt);
 
-        if (command.ExecuteNonQuery() != 1)
+        if (command.ExecuteScalar() is not long securityVersion)
         {
             transaction.Rollback();
-            return false;
+            return null;
         }
 
         using var revokeCommand = connection.CreateCommand();
@@ -168,7 +170,7 @@ public class DatabaseUserRepository : IUserRepository
         revokeCommand.ExecuteNonQuery();
 
         transaction.Commit();
-        return true;
+        return securityVersion;
     }
 
     public bool UpdatePreferredCulture(int userId, string preferredCulture)

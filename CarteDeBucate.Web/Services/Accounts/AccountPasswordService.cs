@@ -77,14 +77,14 @@ public sealed class AccountPasswordService : IAccountPasswordService
         }
 
         (string passwordHash, string passwordSalt) = _passwordHasher.HashPassword(input.NewPassword!);
-        bool wasUpdated = _userRepository.UpdatePassword(new UserPasswordUpdate(
+        long? securityVersion = _userRepository.UpdatePassword(new UserPasswordUpdate(
             user.Id,
             user.PasswordHash,
             user.PasswordSalt,
             passwordHash,
             passwordSalt));
 
-        if (!wasUpdated)
+        if (securityVersion is null)
         {
             return new AccountPasswordChangeResult(AccountPasswordChangeResultCode.ConcurrentCredentialChange);
         }
@@ -113,10 +113,14 @@ public sealed class AccountPasswordService : IAccountPasswordService
             _logger.LogWarning(
                 "Password-change notification delivery failed after credentials were updated for user {UserId}",
                 user.Id);
-            return new AccountPasswordChangeResult(AccountPasswordChangeResultCode.SuccessNotificationFailed);
+            return new AccountPasswordChangeResult(
+                AccountPasswordChangeResultCode.SuccessNotificationFailed,
+                securityVersion);
         }
 
-        return new AccountPasswordChangeResult(AccountPasswordChangeResultCode.Success);
+        return new AccountPasswordChangeResult(
+            AccountPasswordChangeResultCode.Success,
+            securityVersion);
     }
 
     private static AccountPasswordChangeResult? Validate(AccountPasswordChangeInput input)
