@@ -321,7 +321,7 @@ public sealed class AccountPasswordServiceTests
 
         public bool IncrementSecurityVersion(int userId) => throw new NotSupportedException();
 
-        public bool UpdatePassword(UserPasswordUpdate update)
+        public long? UpdatePassword(UserPasswordUpdate update)
         {
             UpdateAttempts++;
             LastUpdate = update;
@@ -341,12 +341,12 @@ public sealed class AccountPasswordServiceTests
                     update.ExpectedPasswordSalt,
                     StringComparison.Ordinal))
             {
-                return false;
+                return null;
             }
 
             User.PasswordHash = update.ReplacementPasswordHash;
             User.PasswordSalt = update.ReplacementPasswordSalt;
-            return true;
+            return ++User.SecurityVersion;
         }
 
         public bool UpdatePreferredCulture(int userId, string preferredCulture) =>

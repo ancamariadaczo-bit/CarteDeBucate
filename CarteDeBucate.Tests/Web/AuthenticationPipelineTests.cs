@@ -410,13 +410,17 @@ public class AuthenticationPipelineTests
         using AuthenticationApiWebApplicationFactory factory = new();
         User userABefore = GetUser(factory, AuthenticationApiWebApplicationFactory.UserAId);
         User userBBefore = GetUser(factory, AuthenticationApiWebApplicationFactory.UserBId);
-        string userACookie = factory.CreateCookie(
-            AuthenticationApiWebApplicationFactory.UserAId,
-            AuthenticationApiWebApplicationFactory.UserAEmail,
-            securityVersion: 1);
+        string userACookie = await SignInAndGetCookieAsync(factory);
         InMemoryEmailSender emailSender = Assert.IsType<InMemoryEmailSender>(
             factory.Services.GetRequiredService<IEmailSender>());
         using HttpClient client = CreateClient(factory);
+        using HttpClient extensionClient = CreateClient(factory);
+        string oldToken = await CreateExtensionTokenAsync(extensionClient, userACookie);
+        extensionClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", oldToken);
+        using HttpResponseMessage initialExtensionResponse =
+            await extensionClient.GetAsync("/api/authentication/me");
+        Assert.Equal(HttpStatusCode.OK, initialExtensionResponse.StatusCode);
         AntiForgeryForm antiForgeryForm = await GetPasswordChangeFormAsync(client, userACookie);
         using HttpRequestMessage request = CreateRequestWithCookie(
             HttpMethod.Post,
@@ -450,7 +454,7 @@ public class AuthenticationPipelineTests
             AuthenticationApiWebApplicationFactory.UserAPassword,
             userBAfter.PasswordHash,
             userBAfter.PasswordSalt));
-        Assert.Equal(1L, GetSecurityVersion(factory, AuthenticationApiWebApplicationFactory.UserAId));
+        Assert.Equal(2L, GetSecurityVersion(factory, AuthenticationApiWebApplicationFactory.UserAId));
         Assert.Equal(1L, GetSecurityVersion(factory, AuthenticationApiWebApplicationFactory.UserBId));
 
         EmailMessage notification = Assert.Single(emailSender.SentMessages);
@@ -466,16 +470,31 @@ public class AuthenticationPipelineTests
         Assert.DoesNotContain(userAAfter.PasswordHash, notificationContent);
         Assert.DoesNotContain(userAAfter.PasswordSalt, notificationContent);
 
+        string replacementCookie = GetAuthenticationCookie(response);
+        Assert.NotEqual(userACookie, replacementCookie);
         string tempDataCookie = GetTempDataCookie(response);
         using HttpRequestMessage settingsRequest = CreateRequestWithCookie(
             HttpMethod.Get,
             "/Settings",
-            $"{userACookie}; {tempDataCookie}");
+            $"{replacementCookie}; {tempDataCookie}");
         HttpResponseMessage settingsResponse = await client.SendAsync(settingsRequest);
         string settingsPage = await settingsResponse.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, settingsResponse.StatusCode);
         Assert.Contains("alert-success", settingsPage);
+
+        using HttpClient oldBrowser = CreateClient(factory);
+        using HttpRequestMessage oldCookieRequest = CreateRequestWithCookie(
+            HttpMethod.Get,
+            "/Settings",
+            userACookie);
+        using HttpResponseMessage oldCookieResponse = await oldBrowser.SendAsync(oldCookieRequest);
+        Assert.Equal(HttpStatusCode.Found, oldCookieResponse.StatusCode);
+        Assert.Equal("/Account/Login", oldCookieResponse.Headers.Location?.AbsolutePath);
+
+        using HttpResponseMessage oldTokenResponse =
+            await extensionClient.GetAsync("/api/authentication/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, oldTokenResponse.StatusCode);
     }
 
     [Fact]
@@ -666,6 +685,7 @@ public class AuthenticationPipelineTests
     [Fact]
     public async Task ChangePassword_ShouldReturnTooManyRequestsAfterTheConfiguredLimit()
     {
+        const string incorrectPassword = "incorrect-current-password";
         const string newPassword = "pipeline-replacement-password";
         using AuthenticationApiWebApplicationFactory factory = new();
         string userACookie = factory.CreateCookie(
@@ -686,12 +706,12 @@ public class AuthenticationPipelineTests
                 requestCookie);
             request.Content = CreatePasswordChangeContent(
                 antiForgeryForm,
-                AuthenticationApiWebApplicationFactory.UserAPassword,
+                incorrectPassword,
                 newPassword);
 
             HttpResponseMessage response = await client.SendAsync(request);
 
-            Assert.NotEqual(HttpStatusCode.TooManyRequests, response.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
         using HttpRequestMessage limitedRequest = CreateRequestWithCookie(
@@ -700,7 +720,7 @@ public class AuthenticationPipelineTests
             requestCookie);
         limitedRequest.Content = CreatePasswordChangeContent(
             antiForgeryForm,
-            AuthenticationApiWebApplicationFactory.UserAPassword,
+            incorrectPassword,
             newPassword);
 
         HttpResponseMessage limitedResponse = await client.SendAsync(limitedRequest);
@@ -738,11 +758,13 @@ public class AuthenticationPipelineTests
             changedUser.PasswordHash,
             changedUser.PasswordSalt));
 
+        string replacementCookie = GetAuthenticationCookie(response);
+        Assert.NotEqual(userACookie, replacementCookie);
         string tempDataCookie = GetTempDataCookie(response);
         using HttpRequestMessage settingsRequest = CreateRequestWithCookie(
             HttpMethod.Get,
             "/Settings",
-            $"{userACookie}; {tempDataCookie}");
+            $"{replacementCookie}; {tempDataCookie}");
         HttpResponseMessage settingsResponse = await client.SendAsync(settingsRequest);
         string settingsPage = await settingsResponse.Content.ReadAsStringAsync();
 
@@ -752,7 +774,7 @@ public class AuthenticationPipelineTests
     }
 
     [Fact]
-    public async Task ChangePassword_WhenPersistenceFails_ShouldNotNotifyOrReportSuccess()
+    public async Task ChangePassword_WhenPersistenceFails_ShouldKeepExistingSessionsAndNotNotify()
     {
         const string newPassword = "pipeline-replacement-password";
         using AuthenticationApiWebApplicationFactory factory = new(throwOnPasswordUpdate: true);
@@ -764,6 +786,10 @@ public class AuthenticationPipelineTests
             AuthenticationApiWebApplicationFactory.UserAEmail,
             securityVersion: 1);
         using HttpClient client = CreateClient(factory);
+        using HttpClient extensionClient = CreateClient(factory);
+        string oldToken = await CreateExtensionTokenAsync(extensionClient, userACookie);
+        extensionClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", oldToken);
         AntiForgeryForm antiForgeryForm = await GetPasswordChangeFormAsync(client, userACookie);
         using HttpRequestMessage request = CreateRequestWithCookie(
             HttpMethod.Post,
@@ -782,6 +808,18 @@ public class AuthenticationPipelineTests
         User userAfter = GetUser(factory, AuthenticationApiWebApplicationFactory.UserAId);
         Assert.Equal(userBefore.PasswordHash, userAfter.PasswordHash);
         Assert.Equal(userBefore.PasswordSalt, userAfter.PasswordSalt);
+        Assert.Equal(userBefore.SecurityVersion, userAfter.SecurityVersion);
+
+        using HttpRequestMessage settingsRequest = CreateRequestWithCookie(
+            HttpMethod.Get,
+            "/Settings",
+            userACookie);
+        using HttpResponseMessage settingsResponse = await client.SendAsync(settingsRequest);
+        Assert.Equal(HttpStatusCode.OK, settingsResponse.StatusCode);
+
+        using HttpResponseMessage extensionResponse =
+            await extensionClient.GetAsync("/api/authentication/me");
+        Assert.Equal(HttpStatusCode.OK, extensionResponse.StatusCode);
     }
 
     [Fact]
@@ -965,6 +1003,11 @@ public class AuthenticationPipelineTests
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         Assert.Equal("/Recipes", response.Headers.Location?.OriginalString);
 
+        return GetAuthenticationCookie(response);
+    }
+
+    private static string GetAuthenticationCookie(HttpResponseMessage response)
+    {
         return Assert.Single(
             response.Headers.GetValues("Set-Cookie"),
             value => value.StartsWith(
@@ -1405,7 +1448,7 @@ internal sealed class ThrowingPasswordUpdateUserRepository : IUserRepository
 
     public bool IncrementSecurityVersion(int userId) => _inner.IncrementSecurityVersion(userId);
 
-    public bool UpdatePassword(UserPasswordUpdate update)
+    public long? UpdatePassword(UserPasswordUpdate update)
     {
         throw new InvalidOperationException("Simulated password persistence failure.");
     }

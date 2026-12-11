@@ -1,7 +1,7 @@
 public sealed class FakeAccountPasswordService : IAccountPasswordService
 {
     public AccountPasswordChangeResult Result { get; set; } =
-        new(AccountPasswordChangeResultCode.Success);
+        new(AccountPasswordChangeResultCode.Success, SecurityVersion: 2);
 
     public bool ChangePasswordWasCalled { get; private set; }
 

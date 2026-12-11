@@ -118,7 +118,8 @@ public class SettingsControllerTests
         FakeAccountPasswordService passwordService = new()
         {
             Result = new AccountPasswordChangeResult(
-                AccountPasswordChangeResultCode.SuccessNotificationFailed)
+                AccountPasswordChangeResultCode.SuccessNotificationFailed,
+                SecurityVersion: 2)
         };
         SettingsController controller = CreateController(
             CreateUserRepository("en-US"),

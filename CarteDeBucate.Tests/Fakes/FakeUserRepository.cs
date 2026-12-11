@@ -53,7 +53,7 @@ public class FakeUserRepository : IUserRepository
         return true;
     }
 
-    public bool UpdatePassword(UserPasswordUpdate update)
+    public long? UpdatePassword(UserPasswordUpdate update)
     {
         ArgumentNullException.ThrowIfNull(update);
 
@@ -69,12 +69,12 @@ public class FakeUserRepository : IUserRepository
                 update.ExpectedPasswordSalt,
                 StringComparison.Ordinal))
         {
-            return false;
+            return null;
         }
 
         user.PasswordHash = update.ReplacementPasswordHash;
         user.PasswordSalt = update.ReplacementPasswordSalt;
-        return true;
+        return ++user.SecurityVersion;
     }
 
     public bool UpdatePreferredCulture(int userId, string preferredCulture)

@@ -20,7 +20,9 @@ public enum AccountPasswordChangeResultCode
     ConcurrentCredentialChange
 }
 
-public sealed record AccountPasswordChangeResult(AccountPasswordChangeResultCode Code)
+public sealed record AccountPasswordChangeResult(
+    AccountPasswordChangeResultCode Code,
+    long? SecurityVersion = null)
 {
     public bool PasswordWasChanged => Code is AccountPasswordChangeResultCode.Success
         or AccountPasswordChangeResultCode.SuccessNotificationFailed;

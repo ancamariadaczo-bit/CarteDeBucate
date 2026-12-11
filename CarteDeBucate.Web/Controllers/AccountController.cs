@@ -1,3 +1,4 @@
+using CarteDeBucate.Web.Services.Authentication;
 using System.Security.Claims;
 using CarteDeBucate.Web.Models;
 using Microsoft.AspNetCore.Authentication;
@@ -70,7 +71,10 @@ public class AccountController : Controller
             return View(model);
         }
 
-        await SignInUser(result.User);
+        await HttpContext.SignInUserAsync(
+            result.User.Id,
+            result.User.Email,
+            result.User.SecurityVersion);
 
         _logger.LogInformation(
             "User login succeeded. User identifier: {UserId}",
@@ -502,23 +506,6 @@ public class AccountController : Controller
             User.FindFirstValue(ClaimTypes.NameIdentifier));
 
         return View();
-    }
-
-    private async Task SignInUser(User user)
-    {
-        List<Claim> claims =
-        [
-            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Name, user.Email),
-            new Claim(ClaimTypes.Email, user.Email),
-            new Claim(
-                AuthenticationClaimTypes.SecurityVersion,
-                user.SecurityVersion.ToString(CultureInfo.InvariantCulture))
-        ];
-        ClaimsIdentity identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        ClaimsPrincipal principal = new ClaimsPrincipal(identity);
-
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
     }
 
     private IActionResult RedirectAfterAuthentication(string? returnUrl)
