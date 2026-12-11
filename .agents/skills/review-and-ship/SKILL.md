@@ -42,7 +42,7 @@ Fix the findings and commit the fixes. When anything changed after the checks ra
 
 `git push -u origin <branch>`. Never force push.
 
-To bring the branch up to date with `main`, merge `origin/main` into it. Do not rebase or amend commits that are already on GitHub: a rewritten history needs a force push, and that breaks the review comments on the pull request.
+The branch does not need to be up to date with `main` to merge. Merge `origin/main` into it only when the pull request has a conflict with `main`. Do not rebase or amend commits that are already on GitHub: a rewritten history needs a force push, and that breaks the review comments on the pull request.
 
 ### 6. Open or update the pull request
 
